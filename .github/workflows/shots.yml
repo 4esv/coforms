@@ -1,0 +1,41 @@
+name: Screens
+on:
+  push:
+    branches: ['pictures-new']
+permissions:
+  contents: write
+jobs:
+  screens:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [smoke, demo, webkit]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: coforms, POSTGRES_PASSWORD: coforms, POSTGRES_DB: coforms }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U coforms" --health-interval 3s --health-retries 20
+    env:
+      COFORMS_TEST_DATABASE_URL: postgres://coforms:coforms@127.0.0.1:5432/coforms
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - run: mkdir -p /tmp/shots
+      - if: matrix.part == 'smoke'
+        run: pnpm build:web && node tools/ui/smoke.mjs --out /tmp/shots/smoke 2>&1 | tee /tmp/shots/smoke.txt
+        continue-on-error: true
+      - if: matrix.part != 'smoke'
+        run: mkdir -p /tmp/pglite && npm install --prefix /tmp/pglite @electric-sql/pglite@0.6.4 fake-indexeddb && node tools/preview/build.mjs --pglite /tmp/pglite --out /tmp/demo
+      - if: matrix.part == 'webkit'
+        run: pnpm exec playwright install --with-deps webkit && node tools/preview/prove-page.mjs /tmp/demo --browser webkit --out /tmp/shots/webkit
+        continue-on-error: true
+      - if: matrix.part == 'demo'
+        run: node tools/preview/prove-page.mjs /tmp/demo --out /tmp/shots/chromium
+        continue-on-error: true
+      - if: always()
+        run: |
+          cd /tmp/shots && git init -q -b out && git config user.name ci && git config user.email ci@example.org
+          git add -A && git commit -qm screens
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" out:refs/heads/pictures-new-out-${{ matrix.part }}
