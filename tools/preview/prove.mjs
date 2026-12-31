@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
+import { TASKS } from './tasks.ts'
 
 const [site, tools, before] = process.argv.slice(2).map((each) => resolve(each))
 const here = dirname(fileURLToPath(import.meta.url))
@@ -190,6 +191,23 @@ async function until(what, check) {
     await new Promise((again) => setTimeout(again, 25))
   }
   throw new Error(what)
+}
+
+/** Each task finds its work in a new workspace, and the page of it shows what the task says. */
+async function proveTasks() {
+  const pages = {}
+  for (const { name, email, find } of TASKS) {
+    const person = people.find((each) => each.email === email)
+    const one = await client(`task-${name}`, person.id)
+    pages[name] = await find((url) => one.ok('GET', url))
+    assert.ok(pages[name], `the task ${name} finds nothing`)
+    if (!pages[name].startsWith('/requests/') || name === 'submit') continue
+    const view = await one.ok('GET', `/api/v1/instances/${pages[name].split('/').at(-1)}`)
+    if (name === 'approve') assert.ok(view.prepared.length > 0, 'no agent prepared it')
+    if (name === 'offices') assert.ok(view.myParts.length > 0, 'no office decides alone')
+  }
+  assert.notEqual(pages.approve, pages['stand-in'])
+  say(`every task finds its work: ${Object.keys(pages).join(', ')}`)
 }
 
 async function prove() {
@@ -436,6 +454,7 @@ const tell = (message) => worker.postMessage({ message })
 export { client, hear, mails, people, say, serve, tell, until }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  await proveTasks()
   await prove()
   await proveUpdated()
   process.exit(0)

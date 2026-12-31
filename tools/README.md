@@ -9,7 +9,7 @@ page, with nothing hosted: the server of `server/http.ts`, the worker and the
 migrations on PGlite (PostgreSQL in WebAssembly), the demo directory, the demo
 university and the interface of `interface/web`. The page opens the product as its
 administrator. One bar above it says what this is and holds View as, a second person
-beside the first on a wide window, the email outbox, four tasks to start with, the
+beside the first on a wide window, the email outbox, six tasks to start with, the
 clock and the reset.
 
 ```sh
@@ -28,8 +28,8 @@ nothing in it uses `eval`, an inline script or an inline style. In a frame with 
 sandbox and no origin of its own the host must also answer
 `access-control-allow-origin`, and the page keeps nothing.
 
-A link to `/demo/#approve`, `/demo/#submit`, `/demo/#routing` or `/demo/#late` opens a
-task (`tools/preview/tasks.ts`), and `/demo/#/requests?view=overdue` opens that page of
+A link to `/demo/#approve`, `/demo/#offices`, `/demo/#stand-in`, `/demo/#submit`,
+`/demo/#routing` or `/demo/#late` opens a task (`tools/preview/tasks.ts`), and `/demo/#/requests?view=overdue` opens that page of
 the product. The address of the page itself does not change. Its history does: Back
 and Forward go through the pages of the product.
 

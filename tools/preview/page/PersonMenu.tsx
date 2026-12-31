@@ -75,6 +75,7 @@ export function PersonMenu({
         }}
         header={
           <div className={css.menuSearch}>
+            <p>Everybody here is invented. Choose a person to see and do their part of the work.</p>
             <TextInput
               type="search"
               label="Find a person"
