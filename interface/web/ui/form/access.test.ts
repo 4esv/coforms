@@ -106,3 +106,21 @@ for (const look of ['desk', 'phone'] as const) {
     expect(found).toEqual([])
   })
 }
+
+test('WCAG 4.1.3 a saved draft is said once, by the line of the page and not by each field', () => {
+  const html = renderToStaticMarkup(
+    createElement(Field, {
+      field: {
+        key: 'one',
+        control: 'text',
+        options: [],
+        required: true,
+        editable: true,
+      } as unknown as FormField,
+      value: 'x',
+      saved: 'synced',
+    })
+  )
+  expect(html).toMatch(/data-sync="synced"[^>]*>Saved</)
+  expect(html).not.toMatch(/role="status"|aria-live/)
+})
