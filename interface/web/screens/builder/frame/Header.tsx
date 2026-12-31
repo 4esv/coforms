@@ -31,7 +31,7 @@ import { useNow } from '../../../ui/status.js'
 import { usePhone } from '../../../ui/table.js'
 import { useBuilder } from '../state/builder.js'
 import { RedoIcon } from '../state/icons.js'
-import { partsOf, placeName, placeOfPath } from '../state/places.js'
+import { partsOf, placeName, placeOfConflict, tabOfConflict } from '../state/places.js'
 import { problemsOf } from '../state/problems.js'
 import css from './frame.module.css'
 import { PublishDialog, TABS, TEST } from './tabs.js'
@@ -71,7 +71,7 @@ export function Header({ tab }: { readonly tab: string }): ReactNode {
             {standing(builder.publishedVersion, amount)}
           </span>
         </div>
-        {may.text ? <SaveState /> : null}
+        {may.text ? <SaveState tab={tab} /> : null}
         <Others />
         <div className={css.acts}>
           {may.text ? (
@@ -212,8 +212,8 @@ function standing(version: number | undefined, changes: number | undefined): str
 }
 
 /** Where the last edit is, always in the same place and in words (A4). */
-function SaveState(): ReactNode {
-  const { save, conflicts, select } = useBuilder()
+function SaveState({ tab }: { readonly tab: string }): ReactNode {
+  const { slug, save, conflicts, select, model } = useBuilder()
   const now = useNow()
   const { state } = save
   const words =
@@ -228,8 +228,11 @@ function SaveState(): ReactNode {
           variant="ghost"
           icon={<Icon icon="warning" size="sm" color="warning" />}
           onClick={() => {
-            const at = partsOf(placeOfPath(first?.path ?? ''))
+            if (first === undefined) return
+            const at = partsOf(placeOfConflict(model, first.path))
             if (at.step !== undefined) select(at.step, at.field === undefined ? [] : [at.field])
+            const next = tabOfConflict(model, first.path, tab)
+            if (next !== tab) navigate(to.editForm(slug, next))
           }}
         />
       ) : (

@@ -12,7 +12,16 @@ import type { ReactNode } from 'react'
 import { valueAt } from '../../../../app/builder/merge.js'
 import { givenName } from '../../../../app/format.js'
 import { useBuilder } from '../state/builder.js'
-import { partName, partsOf, placeName, placeOf, placeOfPath, valueWords } from '../state/places.js'
+import {
+  conflictName,
+  partName,
+  partsOf,
+  placeName,
+  placeOf,
+  placeOfConflict,
+  placeOfPath,
+  valueWords,
+} from '../state/places.js'
 import css from './parts.module.css'
 
 /** The regions of a tab: what one picks from, what one works on, and its settings. The widths are kept. */
@@ -158,9 +167,10 @@ export function Here(props: { readonly place: string; readonly inside?: boolean 
 /** The conflicts at a place: both values and one choice. Nothing else waits for it (A1). */
 export function ConflictBox({ place }: { readonly place: string }): ReactNode {
   const builder = useBuilder()
-  const open = builder.conflicts.filter((conflict) => placeOfPath(conflict.path) === place)
+  const { model } = builder
+  const open = builder.conflicts.filter(({ path }) => placeOfConflict(model, path) === place)
   return open.map((conflict) => {
-    const author = builder.authors.get(place) ?? 'Someone else'
+    const author = builder.authors.get(placeOfPath(conflict.path)) ?? 'Someone else'
     const part = partName(conflict.path)
     const mine =
       conflict.order === true ? conflict.mine : valueAt(builder.definition, conflict.path)
@@ -180,7 +190,7 @@ export function ConflictBox({ place }: { readonly place: string }): ReactNode {
         <Banner
           status="warning"
           collapsible={false}
-          title={`You and ${author} both changed ${part === '' ? placeName(builder.model, place) : part}`}
+          title={`You and ${author} both changed ${part === '' ? conflictName(model, conflict) : part}`}
         >
           <dl className={css.versions}>
             <div>

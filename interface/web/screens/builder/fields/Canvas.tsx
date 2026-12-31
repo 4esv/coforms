@@ -31,7 +31,7 @@ import { usePhone } from '../../../ui/table.js'
 import { Here } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
 import { GripIcon } from '../state/icons.js'
-import { placeOf, ruleSentence } from '../state/places.js'
+import { partsOf, placeOf, placeOfConflict, ruleSentence } from '../state/places.js'
 import { partsOfStep, sectionName, sectionTarget } from '../state/sections.js'
 import { accessOf } from '../state/shared.js'
 import { type Spot, stepLine, useFieldsTab } from './commands.js'
@@ -260,9 +260,14 @@ function CanvasField(props: {
   const alone = chosen && builder.fields.length === 1
   const place = placeOf(step.key, field.key)
   const access = accessOf(step, field.key)
-  const other = builder.people.find((person) => person.where?.startsWith(place) === true)
+  const other = builder.people.find((person) => {
+    const at = partsOf(person.where ?? '')
+    return at.step !== undefined && placeOf(at.step, at.field) === place
+  })
   const recent = builder.recent.get(place)
-  const conflict = builder.conflicts.some((entry) => entry.path.includes(`/fields/${field.key}/`))
+  const conflict = builder.conflicts.some(
+    (entry) => placeOfConflict(builder.model, entry.path) === place
+  )
   const named = editing?.kind === 'field' && editing.key === field.key
   const row = useRef<HTMLDivElement>(null)
   useEffect(() => {
