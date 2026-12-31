@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type {
   Conversation,
+  FlowBoard,
   InstanceView,
   Submission,
   SubmissionList,
 } from '../interface/client/client.js'
+import { duration } from '../interface/web/lib/words.js'
 import { SHOWS } from '../tools/ui/parts.js'
 import { requestScreen } from '../tools/ui/request.js'
 import { requestsScreen } from '../tools/ui/requests.js'
@@ -134,6 +136,31 @@ test('VT-7 a person chooses columns and keeps a set of filters as a view', async
     await expect.poll(() => list.total(), { timeout: SHOWS }).not.toBe(matched)
     await list.view(saved?.id ?? '')
     await list.counts(matched)
+  })
+}, 120_000)
+
+test('#292 VT-7 the board shows the requests of a form by step, with the count and the median time of each', async () => {
+  await people([ADMIN], async ({ page, api }) => {
+    const list = requestsScreen(page, stage().origin)
+    const board = await api.get<FlowBoard>('/flows/travel-authorization/board')
+    const steps = board.steps.filter((step) => !step.form && !step.retired)
+    const [busiest] = steps.toSorted((a, b) => b.waiting - a.waiting)
+    expect(busiest?.waiting, 'requests wait at a step').toBeGreaterThan(0)
+    expect(busiest?.passes, 'enough of them left it for a median').toBeGreaterThanOrEqual(5)
+    await page.goto(`${stage().origin}/requests?form=travel-authorization&layout=board`)
+    for (const { key, waiting, medianMs = 0, passes } of steps) {
+      const column = list.column(key)
+      await expect
+        .poll(() => column.locator('header').innerText(), {
+          timeout: SHOWS,
+        })
+        .toMatch(new RegExp(`\\b${waiting}\\b`))
+      expect(await column.locator('header').innerText()).toContain(
+        passes < 5 ? 'Too few for a median' : `Median time ${duration(medianMs)}`
+      )
+      expect(await column.locator('[data-row]').count()).toBe(Math.min(waiting, 50))
+    }
+    await list.column('ended').waitFor()
   })
 }, 120_000)
 

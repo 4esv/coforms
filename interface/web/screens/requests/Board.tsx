@@ -5,6 +5,7 @@
 import { Link } from '@astryxdesign/core/Link'
 import { Selector } from '@astryxdesign/core/Selector'
 import { type ReactNode, useState } from 'react'
+import type { BoardStep } from '../../../client/client.js'
 import type { RequestRow } from '../../data/requests.js'
 import {
   BOARD_ROWS,
@@ -13,14 +14,33 @@ import {
   useStepRequests,
 } from '../../data/requests.js'
 import { to } from '../../lib/addresses.js'
-import { count, humanize, statusOf } from '../../lib/words.js'
+import { count, duration, humanize, statusOf } from '../../lib/words.js'
 import { EmptyState, ErrorState, TextSkeleton } from '../../ui/page.js'
 import { Due, StatusText, When } from '../../ui/status.js'
 import { usePhone } from '../../ui/table.js'
+import { FEWEST } from '../reports/report.js'
 import css from './board.module.css'
 import { Assignees } from './columns.js'
 
 const ENDED = 'ended'
+
+/**
+ * How long the step usually takes, over every request that left it: the filters
+ * of the page narrow the cards and not this. Few times make no median here
+ * either, as in the reports.
+ */
+function StepTime({ step }: { readonly step: BoardStep }): ReactNode {
+  const { medianMs, passes } = step
+  return medianMs === undefined || passes < FEWEST ? (
+    <p className={css.time} title={`Requests left this step ${count(passes, 'time')}`}>
+      Too few for a median
+    </p>
+  ) : (
+    <p className={css.time} title={`Over the ${passes} times that a request left this step`}>
+      Median time <span className="tnum">{duration(medianMs)}</span>
+    </p>
+  )
+}
 
 export function Board(props: {
   readonly filter: RequestFilter
@@ -54,12 +74,13 @@ export function Board(props: {
   }
   const names = new Map(props.steps.map((step) => [step.value, step.label]))
   const nameOf = (step: string): string => names.get(step) ?? humanize(step)
-  const column = (step: string | undefined): ReactNode => (
+  const column = (step: BoardStep | undefined): ReactNode => (
     <StepColumn
-      key={step ?? ENDED}
+      key={step?.key ?? ENDED}
       filter={filter}
-      step={step}
-      name={step === undefined ? 'Completed in the last 7 days' : nameOf(step)}
+      step={step?.key}
+      time={step === undefined ? null : <StepTime step={step} />}
+      name={step === undefined ? 'Completed in the last 7 days' : nameOf(step.key)}
       hidesHead={phone}
       onStep={props.onStep}
     />
@@ -84,13 +105,13 @@ export function Board(props: {
             ]}
           />
         </div>
-        {column(now === ENDED ? undefined : now)}
+        {column(steps.find((step) => step.key === now))}
       </div>
     )
   }
   return (
     <section className={css.board} aria-label="Requests by step" data-board={filter.form}>
-      {steps.map((step) => column(step.key))}
+      {steps.map((step) => column(step))}
       {column(undefined)}
     </section>
   )
@@ -99,6 +120,7 @@ export function Board(props: {
 function StepColumn(props: {
   readonly filter: RequestFilter
   readonly step: string | undefined
+  readonly time: ReactNode
   readonly name: string
   readonly hidesHead: boolean
   readonly onStep: (step: string) => void
@@ -110,13 +132,20 @@ function StepColumn(props: {
   const late = step === undefined ? 0 : (list.data?.counts.overdue ?? 0)
   return (
     <section className={css.column} aria-label={name} data-board-step={step ?? ENDED}>
-      {props.hidesHead ? null : (
+      {props.hidesHead ? (
+        props.time
+      ) : (
         <header className={css.head}>
-          <h2 className="truncate" title={name}>
-            {name}
-          </h2>
-          <span className={css.count}>{list.data === undefined ? '' : total.toLocaleString()}</span>
-          {late === 0 ? null : <span className={css.late}>{`${late} overdue`}</span>}
+          <div className={css.title}>
+            <h2 className="truncate" title={name}>
+              {name}
+            </h2>
+            <span className={css.count}>
+              {list.data === undefined ? '' : total.toLocaleString()}
+            </span>
+            {late === 0 ? null : <span className={css.late}>{`${late} overdue`}</span>}
+          </div>
+          {props.time}
         </header>
       )}
       {list.problem !== undefined && list.data === undefined ? (
