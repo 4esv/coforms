@@ -14,17 +14,30 @@ import { totalIsStated } from './rows.js'
 export const sectionAnchor = (key: string): string => `section-${key}`
 const fieldAnchor = (key: string): string => `field-${key}`
 
+/** How the page moves to a place: at once for a person who asked for less motion. */
+const motion = (): ScrollBehavior =>
+  globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true ? 'auto' : 'smooth'
+
+/** Bring a section into view and the keyboard to its start, so Tab goes on from there. */
+export function goToSection(key: string): void {
+  const section = document.getElementById(sectionAnchor(key))
+  section?.scrollIntoView({ block: 'start', behavior: motion() })
+  // The sheet of a phone gives the focus back as it closes, so this comes after it.
+  requestAnimationFrame(() => section?.focus({ preventScroll: true }))
+}
+
 /** Bring a field into view and put the focus in it. */
 export function focusField(key: string): void {
   const row = document.getElementById(fieldAnchor(key))
   if (row === null) return
-  const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
-  row.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' })
-  row
-    .querySelector<HTMLElement>(
+  row.scrollIntoView({ block: 'center', behavior: motion() })
+  // Where a field has several controls, as a signature, the one that is wrong comes first.
+  const control =
+    row.querySelector<HTMLElement>(':is(input, textarea, [role=combobox])[aria-invalid=true]') ??
+    row.querySelector<HTMLElement>(
       'input:not([type=hidden]), textarea, select, [role=combobox], [role=radio], button'
     )
-    ?.focus({ preventScroll: true })
+  control?.focus({ preventScroll: true })
 }
 
 export interface FormSectionsProps {
@@ -114,6 +127,7 @@ export function FormSections(props: FormSectionsProps): ReactNode {
           <section
             key={section.key}
             id={sectionAnchor(section.key)}
+            tabIndex={-1}
             className={css.section}
             aria-label={section.title}
             data-section={section.key}

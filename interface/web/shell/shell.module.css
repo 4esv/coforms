@@ -68,7 +68,8 @@
   max-inline-size: 100%;
   block-size: var(--size-element-md);
   padding-inline: var(--spacing-2);
-  border: 1px solid var(--color-border-emphasized);
+  /* The line of a text field, as around the filter under it (WCAG 1.4.11). */
+  border: 1px solid var(--color-border-control);
   border-radius: var(--radius-element);
   background: var(--color-background-surface);
   color: var(--color-text-secondary);
@@ -77,7 +78,7 @@
 }
 
 .searchBox:hover {
-  border-color: var(--color-border-control);
+  border-color: var(--color-icon-secondary);
 }
 
 .searchWords {
@@ -401,4 +402,24 @@
 .keys p {
   margin: 0;
   color: var(--color-text-secondary);
+}
+
+/* A page at 200% or 400% is this short, and so is a phone on its side: the bars
+   would leave nothing to read. The screen keeps a height of its own, and what
+   stands over it scrolls away (WCAG 1.4.4, 1.4.10). */
+@media (height < 420px) {
+  .main {
+    overflow: auto;
+  }
+
+  .screen {
+    flex: none;
+    block-size: 420px;
+  }
+
+  .bottom {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
+  }
 }

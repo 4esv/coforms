@@ -49,6 +49,7 @@ export function RowsField(props: RowsFieldProps): ReactNode {
   const { field, onChange, error } = props
   const phone = usePhone()
   const id = useId()
+  const wrong = `${id}-wrong`
   const box = useRef<HTMLDivElement>(null)
   const { title } = labelledColumns(field)
   const held = rowsOf(props.value)
@@ -164,11 +165,20 @@ export function RowsField(props: RowsFieldProps): ReactNode {
       isRequired={field.required}
       isOptional={!field.required}
       statusVariant="detached"
-      {...(error === undefined ? {} : { status: { type: 'error' as const, message: error } })}
+      {...(error === undefined
+        ? {}
+        : { status: { type: 'error' as const, message: error, messageID: wrong } })}
       data-error-for={error === undefined ? undefined : field.key}
     >
       {/* biome-ignore lint/a11y/useSemanticElements: the shell draws the legend, so this is a group by role */}
-      <div ref={box} id={id} role="group" aria-label={title} data-field={field.key}>
+      <div
+        ref={box}
+        id={id}
+        role="group"
+        aria-label={title}
+        aria-describedby={error === undefined ? undefined : wrong}
+        data-field={field.key}
+      >
         {phone ? (
           <ol className={css.blocks}>
             {rows.map((row, at) => (

@@ -74,6 +74,7 @@ export function FileField(props: {
     ...(help === '' ? {} : { description: help }),
     ...(wrong === undefined ? {} : { status: { type: 'error' as const, message: wrong } }),
   }
+  const about = [help === '' ? '' : `${id}-help`, wrong === undefined ? '' : `${id}-wrong`]
   const held =
     going === undefined
       ? fileOf(value)
@@ -93,9 +94,22 @@ export function FileField(props: {
   }
   const state = going === undefined ? 'held' : going.problem === undefined ? 'sending' : 'failed'
   return (
-    <FieldShell {...shared} inputID={id} isGroupLabel statusVariant="detached">
+    <FieldShell
+      {...shared}
+      {...(wrong === undefined
+        ? {}
+        : { status: { type: 'error', message: wrong, messageID: `${id}-wrong` } })}
+      inputID={id}
+      isGroupLabel
+      descriptionID={`${id}-help`}
+      statusVariant="detached"
+    >
+      {/* biome-ignore lint/a11y/useSemanticElements: the shell draws the legend, so this is a group by role */}
       <div
         id={id}
+        role="group"
+        aria-label={label}
+        aria-describedby={about.filter(Boolean).join(' ') || undefined}
         className={css.fileRow}
         data-file={field.key}
         data-file-state={state}

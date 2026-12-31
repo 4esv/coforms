@@ -11,14 +11,17 @@ import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { type ComponentProps, type ReactNode, useEffect, useState } from 'react'
 import { to } from '../lib/addresses.js'
+import { arrived } from '../lib/arrival.js'
 import type { Problem } from '../lib/errors.js'
 import css from './page.module.css'
 import { usePhone } from './phone.js'
 
-/** Name the page in the title of the document. */
+/** Name the page in the title of the document, and to who hears it. */
 export function usePageTitle(title: string | undefined): void {
   useEffect(() => {
-    if (title !== undefined) document.title = `${title} - CoForms`
+    if (title === undefined) return
+    document.title = `${title} - CoForms`
+    arrived(title)
   }, [title])
 }
 

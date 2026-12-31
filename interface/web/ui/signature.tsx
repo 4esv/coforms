@@ -7,7 +7,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { FieldStatus } from '@astryxdesign/core/FieldStatus'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { type PointerEvent, type ReactNode, useRef, useState } from 'react'
+import { type PointerEvent, type ReactNode, useId, useRef, useState } from 'react'
 import type { FormField, JsonValue } from '../../app/form.js'
 import {
   checkWords,
@@ -37,6 +37,7 @@ export function SignatureField(props: {
   const mark = (props.value ?? {}) as Mark & Partial<Signed>
   const [mode, setMode] = useState<'type' | 'draw'>(mark.drawn === undefined ? 'type' : 'draw')
   const label = field.label ?? humanize(field.key)
+  const id = useId()
   // What the read holds is a signature; what this session made is a mark.
   if (mark.signer !== undefined && (!field.editable || mark.state === 'valid')) {
     return (
@@ -66,7 +67,19 @@ export function SignatureField(props: {
   }
   const strokes = mark.drawn ?? []
   return (
-    <fieldset className={css.pad} aria-label={label} data-signature-field={field.key}>
+    <fieldset
+      className={css.pad}
+      aria-label={label}
+      aria-describedby={
+        [
+          field.statement === undefined ? '' : `${id}-statement`,
+          props.error === undefined || mode === 'type' ? '' : `${id}-wrong`,
+        ]
+          .filter(Boolean)
+          .join(' ') || undefined
+      }
+      data-signature-field={field.key}
+    >
       <div className={css.head}>
         <span className={css.label}>
           {label}
@@ -85,7 +98,11 @@ export function SignatureField(props: {
           <SegmentedControlItem value="draw" label="Draw" />
         </SegmentedControl>
       </div>
-      {field.statement === undefined ? null : <p className={css.statement}>{field.statement}</p>}
+      {field.statement === undefined ? null : (
+        <p id={`${id}-statement`} className={css.statement}>
+          {field.statement}
+        </p>
+      )}
       {mode === 'type' ? (
         <TextInput
           label="Your full name"
@@ -93,6 +110,12 @@ export function SignatureField(props: {
           placeholder="Your full name"
           autoComplete="name"
           value={mark.typed ?? ''}
+          {...(props.error === undefined
+            ? {}
+            : {
+                status: { type: 'error' as const, message: props.error },
+                'data-error-for': field.key,
+              })}
           data-signature-name={field.key}
           onChange={(next) => onChange(next.trim() === '' ? undefined : { typed: next })}
         />
@@ -132,8 +155,9 @@ export function SignatureField(props: {
         <p className={css.note}>
           Your name, the time and these answers are recorded with the signature.
         </p>
-      ) : (
+      ) : mode === 'type' ? null : (
         <FieldStatus
+          id={`${id}-wrong`}
           type="error"
           variant="detached"
           message={props.error}

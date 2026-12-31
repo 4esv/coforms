@@ -12,7 +12,13 @@ export {
   PersonField,
   type SavedState,
 } from './Field.js'
-export { FormSections, type FormSectionsProps, focusField, sectionAnchor } from './Form.js'
+export {
+  FormSections,
+  type FormSectionsProps,
+  focusField,
+  goToSection,
+  sectionAnchor,
+} from './Form.js'
 export { FilesOf, fileOf, sizeWords } from './files.js'
 export * from './model.js'
 export { RowsField } from './RowsField.js'

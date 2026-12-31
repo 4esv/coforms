@@ -18,6 +18,7 @@ import {
   checkForm,
   Field,
   Fields,
+  focusField,
   type StepItem,
   Steps,
 } from '../../ui/form/index.js'
@@ -130,9 +131,8 @@ function Review({ draft }: { readonly draft: OpenDraft }): ReactNode {
         errors={errors}
         tried={Math.max(tried, Object.keys(errors).length > 0 ? 1 : 0)}
         onGo={(key) => {
-          if (marks.some((field) => field.key === key)) {
-            document.getElementById(`field-${key}`)?.scrollIntoView({ block: 'center' })
-          } else toForm(key)
+          if (marks.some((field) => field.key === key)) focusField(key)
+          else toForm(key)
         }}
       />
       <AnswerList

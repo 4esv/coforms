@@ -108,7 +108,8 @@ export function Field(props: FieldProps): ReactNode {
     >
       <ControlOf {...props} />
       {mode !== 'edit' ? null : (
-        <span className="sr-only" role="status" data-sync={saved ?? ''} data-sync-for={field.key}>
+        // Only words to read: every field has them at once, and the page says it once.
+        <span className="sr-only" data-sync={saved ?? ''} data-sync-for={field.key}>
           {saved === undefined ? '' : saved === 'saved' ? 'Saved on this device' : 'Saved'}
         </span>
       )}

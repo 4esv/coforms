@@ -14,6 +14,7 @@ import { keepOffline } from '../../app/sync.js'
 import { useInboxCount } from '../data/inbox.js'
 import { useDraftCount } from '../data/requests.js'
 import { to } from '../lib/addresses.js'
+import { useNewsOfPage } from '../lib/arrival.js'
 import { useOnline } from '../lib/live.js'
 import { usePref } from '../lib/prefs.js'
 import { match, navigate, RouterLink, usePath, useSearch } from '../lib/router.js'
@@ -135,6 +136,7 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
   )
   return (
     <>
+      <PageNews />
       <AppShell
         variant="section"
         contentPadding={0}
@@ -207,6 +209,16 @@ export function Shell({ children }: { readonly children: ReactNode }): ReactNode
       />
       <ShortcutsDialog open={keys} onClose={() => setKeys(false)} />
     </>
+  )
+}
+
+/** Says the page that a move led to. It is of the shell, because a live region must be there before its words. */
+function PageNews(): ReactNode {
+  const title = useNewsOfPage()
+  return (
+    <span className="sr-only" role="status" data-page-news="">
+      {title}
+    </span>
   )
 }
 
