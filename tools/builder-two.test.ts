@@ -1,0 +1,256 @@
+import { AsyncLocalStorage, AsyncResource } from 'node:async_hooks'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { compileRules } from '../engine/compile.js'
+import { type FlowDefinition, parse } from '../engine/definition.js'
+import { classifyChange } from '../engine/edit.js'
+import { contentHash } from '../engine/instance.js'
+import { mergeDefinitions } from '../engine/merge.js'
+import { valueAt } from '../interface/app/builder/merge.js'
+import type { BuilderModel } from '../interface/app/builder/model.js'
+import type { openRealtime, Present, RealtimeOptions } from '../interface/app/realtime.js'
+import { setClient } from '../interface/client/client.js'
+import { editField } from '../interface/web/screens/builder/state/shared.js'
+import { type BuilderStore, openBuilder } from '../interface/web/screens/builder/state/store.js'
+
+// Issue #294, DF-3, RT-2, S03, A1, A4, A5: two people in one form, as each of
+// them sees it. Two open forms of the interface run against a double of the
+// draft route that parses, merges and refuses with the engine, as the server
+// does, and tells the others of a save at once. Nothing may be lost, and no
+// draft may stop to be valid, without words on the page.
+
+const FORM = {
+  schemaVersion: 2,
+  steps: [
+    {
+      key: 'request',
+      targets: [{ starter: 'starter' }],
+      fields: [
+        { key: 'city', control: 'text', label: 'City' },
+        { key: 'cost', control: 'number', label: 'Cost' },
+      ],
+      outcomes: ['submit'],
+    },
+    { key: 'manager', targets: [{ 'manager-of': 'starter' }], outcomes: ['approve'] },
+    { key: 'finance', targets: [{ user: 'lee' }], outcomes: ['approve'] },
+  ],
+}
+const CITY = '/steps/request/fields/city/label'
+const SLUG = 'travel'
+const NAMES: Readonly<Record<string, string>> = {
+  dana: 'Dana Ruiz',
+  priya: 'Priya Shah',
+  omar: 'Omar Haddad',
+}
+/** What each person may do now: build, edit words only, or nothing. */
+type Right = 'build' | 'edit' | 'none'
+
+type Desk = {
+  right: Record<string, Right>
+  down: Set<string>
+  version: number
+  definition: FlowDefinition
+  savedBy: string | undefined
+  /** What the log says, which a save of the builder reaches only later (ADR 0022). */
+  log: { type: string; actor: string }[]
+  readonly bases: Map<string, FlowDefinition>
+  readonly live: Map<string, RealtimeOptions>
+  readonly where: Map<string, string | undefined>
+}
+
+const speaker = new AsyncLocalStorage<string>()
+let desk: Desk
+const open: BuilderStore[] = []
+
+const answer = (body: unknown, status = 200): Response =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+function tell(eventType: string): void {
+  for (const [who, options] of desk.live) {
+    if (desk.down.has(who)) continue
+    speaker.run(who, () => options.onChanged({ seq: 1, eventType, flow: SLUG }))
+  }
+}
+
+function put(who: string, body: { version: number; definition: unknown; baseHash?: string }) {
+  let definition: FlowDefinition
+  try {
+    definition = compileRules(parse(JSON.stringify(body.definition)))
+  } catch (error) {
+    return answer({ error: `the definition is not valid: ${(error as Error).message}` }, 422)
+  }
+  if (body.version !== desk.version) return answer({ error: 'the version is stale' }, 409)
+  if (body.baseHash !== undefined && body.baseHash !== contentHash(desk.definition)) {
+    const base = desk.bases.get(body.baseHash)
+    if (base === undefined) return answer({ error: 'the draft moved on' }, 409)
+    const merged = mergeDefinitions(base, definition, desk.definition)
+    if (merged.definition === undefined) return answer({ error: 'the same places' }, 409)
+    try {
+      definition = compileRules(parse(JSON.stringify(merged.definition)))
+    } catch (error) {
+      return answer({ error: `the merged draft is not valid: ${(error as Error).message}` }, 409)
+    }
+  }
+  const structural = classifyChange(desk.definition, definition).some(
+    (change) => change.class === 'structural'
+  )
+  if (desk.right[who] === 'none' || (structural && desk.right[who] === 'edit')) {
+    return answer({ error: `the change requires the scope flow.build on flow:${SLUG}` }, 403)
+  }
+  desk.definition = definition
+  desk.bases.set(contentHash(definition), definition)
+  desk.savedBy = who
+  tell('config.definition.changed@1')
+  return answer(draft())
+}
+
+const draft = () => ({
+  slug: SLUG,
+  version: desk.version,
+  draftHash: contentHash(desk.definition),
+  definition: desk.definition,
+  savedBy: desk.savedBy,
+})
+
+async function route(input: unknown, init?: RequestInit): Promise<Response> {
+  const who = speaker.getStore() ?? ''
+  const path = String(input).replace('http://test', '').replace(/\?.*$/, '')
+  await Promise.resolve()
+  if (desk.down.has(who)) throw new TypeError('fetch failed')
+  if (path === `/api/v1/flows/${SLUG}/draft`) {
+    if (init?.method === 'PUT') return put(who, JSON.parse(String(init.body)))
+    return desk.right[who] === 'none' ? answer({ error: 'no flow scope' }, 403) : answer(draft())
+  }
+  if (path === '/api/v1/flows') return answer([{ slug: SLUG, title: 'Travel', draftVersion: 1 }])
+  if (path === '/api/v1/log') return answer(desk.log)
+  return answer({ error: 'not for this person' }, 403)
+}
+
+const present = (): readonly Present[] =>
+  [...desk.where].map(([id, where]) => ({
+    id,
+    displayName: NAMES[id] ?? id,
+    ...(where === undefined ? {} : { where }),
+  }))
+const showPresence = (): void => {
+  for (const options of desk.live.values()) options.onPresence?.(present())
+}
+
+const connectAs =
+  (who: string): typeof openRealtime =>
+  (options) => {
+    desk.live.set(who, options)
+    desk.where.set(who, undefined)
+    return {
+      mode: () => 'live',
+      presence: (where) => {
+        desk.where.set(who, where)
+        showPresence()
+      },
+      pointer: () => undefined,
+      close: () => {
+        desk.live.delete(who)
+        desk.where.delete(who)
+      },
+    }
+  }
+
+/** A person at the form: what they see, and what they do as themselves. */
+type Seat = {
+  readonly see: () => ReturnType<BuilderStore['get']>
+  readonly act: (what: (builder: ReturnType<BuilderStore['get']>) => unknown) => Promise<void>
+  readonly change: (place: string, change: (model: BuilderModel) => void) => Promise<void>
+  readonly label: (key: string, text: string) => Promise<void>
+}
+
+async function sit(who: string): Promise<Seat> {
+  const store = await speaker.run(who, () =>
+    openBuilder({
+      slug: SLUG,
+      me: who,
+      may: { text: true, build: true, publish: true, grant: false },
+      people: Object.entries(NAMES).map(([id, displayName]) => ({ id, displayName })),
+      connect: connectAs(who),
+    })
+  )
+  open.push(store)
+  speaker.run(who, () => desk.live.get(who)?.onMode('live'))
+  showPresence()
+  await vi.advanceTimersByTimeAsync(1000)
+  const act: Seat['act'] = async (what) => {
+    speaker.run(who, () => void what(store.get()))
+    await vi.advanceTimersByTimeAsync(0)
+  }
+  const change: Seat['change'] = (place, mutate) => act((builder) => builder.edit(place, mutate))
+  return {
+    see: () => store.get(),
+    act,
+    change,
+    label: (key, text) =>
+      change(`step:request/field:${key}/label`, (model) =>
+        editField(model, key, (field) => {
+          field.label = text
+        })
+      ),
+  }
+}
+
+/** The pause of a typist, and what follows from the save. */
+const settle = (ms = 1000): Promise<unknown> => vi.advanceTimersByTimeAsync(ms)
+const saved = (path: string): unknown => valueAt(desk.definition, path)
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  // A timer goes on as the person who set it.
+  const later = globalThis.setTimeout
+  vi.stubGlobal('setTimeout', (callback: () => void, ms?: number) =>
+    later(AsyncResource.bind(callback), ms)
+  )
+  const definition = parse(JSON.stringify(FORM))
+  desk = {
+    right: { dana: 'build', priya: 'build', omar: 'build' },
+    down: new Set(),
+    version: 1,
+    definition,
+    savedBy: undefined,
+    log: [{ type: 'config.definition.changed@1', actor: 'omar' }],
+    bases: new Map([[contentHash(definition), definition]]),
+    live: new Map(),
+    where: new Map(),
+  }
+  setClient({ baseUrl: 'http://test', token: 'none' })
+  vi.stubGlobal('fetch', route)
+})
+
+afterEach(() => {
+  for (const store of open.splice(0)) store.close()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+test('#294 RT-2 a change carries the name of the person who saved it, not of an earlier one in the log', async () => {
+  const dana = await sit('dana')
+  const priya = await sit('priya')
+  await sit('omar')
+  await dana.label('city', 'Town')
+  await settle()
+  // The save of Dana waits beside the log, whose last change is one of Omar (ADR 0022).
+  expect(priya.see().authors.get('step:request/field:city')).toBe('Dana Ruiz')
+})
+
+test('#294 A1 two people edit one label within a second: each sees both values, and one choice ends it', async () => {
+  const dana = await sit('dana')
+  const priya = await sit('priya')
+  await Promise.all([dana.label('city', 'Town'), priya.label('city', 'Place')])
+  await settle()
+  const [late, first] = priya.see().conflicts.length > 0 ? [priya, 'Town'] : [dana, 'Place']
+  expect(late.see().conflicts).toMatchObject([{ path: CITY, theirs: first }])
+  expect(saved(CITY)).toBe(first)
+  // The rest of the form goes on saving beside the open question.
+  await late.label('cost', 'Price')
+  await settle()
+  expect(saved('/steps/request/fields/cost/label')).toBe('Price')
+  await late.act((builder) => builder.resolve(CITY, 'mine'))
+  await settle()
+  expect(dana.see().definition).toEqual(priya.see().definition)
+  expect(saved(CITY)).not.toBe(first)
+})
