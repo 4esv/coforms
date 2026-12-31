@@ -217,7 +217,9 @@ function seatFor(
   const open = round.parts.flatMap(({ key, condition }) =>
     condition === undefined && !approved.includes(key) ? [key] : []
   )
-  const meant = from === undefined ? open : partsWaitingFor(round, from)
+  // Nobody waits in a stuck step, so no part needs its name: the first one is as good.
+  const joins = stuck ? open.slice(0, 1) : open
+  const meant = from === undefined ? joins : partsWaitingFor(round, from)
   if (part === undefined && meant.length !== 1) {
     if (meant.length > 1) return { refusal: `name the part: ${meant.join(', ')}` }
     return { refusal: `${from ?? to} has no open part to be replaced in` }

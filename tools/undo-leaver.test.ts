@@ -128,9 +128,11 @@ test('#293 WF-6 I10 with parts, each one waits for its own people who are still 
     parts: [
       { key: 'legal', targets: [{ user: OKAFOR }, { user: LIN }], completion: 'all' },
       { key: 'finance', targets: [{ user: KIM }] },
+      { key: 'office', targets: [{ user: DANA }], completion: 'all' },
     ],
   })
   const run = world(form, { away: false, grants: [OWNS, decides(LIN), decides(KIM)] })
+  done(run.decide(DANA, 'office'))
   done(run.decide(OKAFOR, 'legal'))
   done(run.act(SAM, 'instance.withdrawn@1', { reason: 'Not needed' }))
   run.gone(KIM)
@@ -145,8 +147,8 @@ test('#293 WF-6 I10 with parts, each one waits for its own people who are still 
   const closing = run.log().findLast(({ type }) => type === 'step.completed@1')?.seq ?? 0
   done(undo(run, DANA, closing))
   expect(queue(run)).toBe(UNROUTABLE_QUEUE)
-  // The owner can add a person to the part that asks everyone.
-  done(give(run, DANA, 'legal'))
+  // The owner can add a person, and need not name a part: none of them waits.
+  done(give(run, DANA))
   expect([queue(run), row(run)?.pending]).toEqual([undefined, [DANA]])
   done(run.decide(DANA, 'legal'))
   expect(instanceOf(run.log(), ID)?.done).toBe(true)
