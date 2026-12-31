@@ -1,7 +1,8 @@
 import type { Pool } from 'pg'
 import { afterEach, expect, test, vi } from 'vitest'
-import { claim } from '../engine/action.js'
+import { claim, STEP_COMPLETED } from '../engine/action.js'
 import { apply, emptyState, type State } from '../engine/apply.js'
+import { DECIDER_REMOVED, decide } from '../engine/decide.js'
 import { parse } from '../engine/definition.js'
 import { createFlow, publish, push } from '../engine/flow.js'
 import { addGrant, hasAdministrator } from '../engine/grants.js'
@@ -160,6 +161,7 @@ function stubDirectory(users: Readonly<Record<string, boolean>>): void {
         new Response(JSON.stringify({ access_token: 'admin-token' }), { status: 200 })
       )
     }
+    if (path.endsWith('/groups')) return Promise.resolve(new Response('[]', { status: 200 }))
     const match = /\/admin\/realms\/[^/]+\/users\/([^/]+)$/.exec(path)
     if (match !== null) {
       const id = decodeURIComponent(match[1])
@@ -292,4 +294,71 @@ test('a grant keeps its reason, and somebody must hold the right to grant (AC-2,
   expect(hasAdministrator([administrator])).toBe(true)
   expect(hasAdministrator([administrator], new Set([ADMIN]))).toBe(false)
   expect(hasAdministrator([{ ...administrator, resource: 'flow:*' }])).toBe(false)
+})
+
+test('#296 AS-7 ID-5 a person who leaves completes a committee, and a rule in TypeScript says where the request goes', async () => {
+  // The worker and `coforms admin sync` start without the sandbox, and so does
+  // this file. A push would load it, so the rule takes its place on the log after one.
+  const rule = { ts: 'data.credits <= 2' }
+  const place = { '==': [1, 'the place of the rule'] }
+  stubDirectory({ [OKAFOR]: true, [SAM]: true })
+  const LIN = 'user:lin'
+  const committee = parse(
+    JSON.stringify({
+      schemaVersion: 2,
+      steps: [
+        {
+          key: 'request',
+          targets: [{ starter: 'starter' }],
+          fields: [{ key: 'credits', control: 'number' }],
+          editable: ['credits'],
+        },
+        {
+          key: 'committee',
+          targets: [{ user: LIN }, { user: OKAFOR }],
+          outcomes: ['approve', 'reject'],
+          completion: 'all',
+        },
+        { key: 'chair', targets: [{ user: ADMIN }], skipWhen: place },
+        { key: 'record', targets: [{ user: ADMIN }] },
+      ],
+    })
+  )
+  const pushed = push(createFlow('overload'), committee, deps('push', 1), ADMIN)
+  const released = publish(pushed.flow, deps('publish', 2), ADMIN)
+  let state = apply(released.operation, apply(pushed.operation, emptyState))
+  const resolve = (target: Record<string, unknown>) =>
+    'starter' in target ? [SAM] : [String(target.user)]
+  const started = startInstance(
+    { slug: 'overload', versions: released.flow.versions },
+    'inst-1',
+    { credits: 1 },
+    SAM,
+    deps('op-1', 3),
+    resolve
+  )
+  state = apply(started.operation, state)
+  const context = { flow: 'overload', definition: committee, resolve }
+  const submitted = submitInstance(started.instance, SAM, {}, 0, context, deps('op-2', 4))
+  if (submitted.operation === undefined) throw new Error(submitted.reason)
+  state = apply(submitted.operation, state)
+  const waiting = instanceOf(state.log, 'inst-1')
+  if (waiting === undefined) throw new Error('not projected')
+  const version = waiting.version ?? 0
+  const decided = decide(waiting, LIN, 'approve', undefined, version, context, deps('op-3', 5))
+  if (decided.operation === undefined) throw new Error(decided.reason)
+  const written = JSON.stringify(apply(decided.operation, state).log)
+  const log: State['log'] = JSON.parse(
+    written.replaceAll(JSON.stringify(place), JSON.stringify(rule))
+  )
+  expect(JSON.stringify(log)).toContain('data.credits <= 2')
+
+  const response = await deprovisionRequest(sessionPool([administrator], log), OKAFOR)
+  expect(response.status, await response.text()).toBe(200)
+  expect(appended.map(({ type }) => type)).toEqual([
+    DECIDER_REMOVED,
+    STEP_COMPLETED,
+    USER_DEPROVISIONED,
+  ])
+  expect(appended[1]?.payload).toMatchObject({ step: 'committee', currentStep: 'record' })
 })
