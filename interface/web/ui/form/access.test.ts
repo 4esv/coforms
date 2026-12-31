@@ -8,7 +8,7 @@ import { Field, type FormField } from './Field.js'
 // It reads the markup of all controls, so a new one is in it from the start.
 
 vi.mock('../../lib/session.js', () => ({
-  useSession: () => ({ me: { id: 'lee', displayName: 'Lee Okafor' } }),
+  useSession: () => ({ me: { id: 'lee', displayName: 'Lee Okafor' }, session: {} }),
   usePeople: () => ({ people: [{ id: 'ana', displayName: 'Ana Lima' }], nameOf: () => 'Ana Lima' }),
 }))
 const phone = vi.hoisted(() => ({ is: false }))

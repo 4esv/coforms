@@ -299,7 +299,7 @@ export function FormOfDraft(props: {
           <SectionButton sections={asks.sections} errors={now.errors} scroller={scroller} />
         </div>
       ) : null}
-      <FilesOf instanceId={session.instanceId} ready={session.ensure}>
+      <FilesOf instanceId={session.instanceId} ready={session.ensure} onUpload={session.upload}>
         <FormSections
           state={asks}
           values={now.values}

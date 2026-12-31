@@ -4,7 +4,7 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import { openLocal } from '../../../app/local.js'
 import { type InstanceView, type Operation, RequestRefused } from '../../../client/client.js'
-import { DraftSession, HANDLERS, PAUSE_MS, sessionOf } from './session.js'
+import { DraftSession, HANDLERS, PAUSE_MS, sessionOf, uploadProblems } from './session.js'
 
 const definition = {
   schemaVersion: 2,
@@ -284,4 +284,21 @@ test('RT-5 a submit that waits still says so after the page opened again', async
   state.answer = () => 'sent'
   await flush()
   await vi.waitFor(() => expect(session.submitted).toBe(true))
+})
+
+test('FM-1 FM-4 a file that is on its way or did not arrive stands beside its field', async () => {
+  const { session } = await made(() => 'sent')
+  session.upload('scan', 'sending')
+  expect(uploadProblems(session.snapshot().uploads, ['title', 'scan'])).toEqual({
+    scan: 'Wait until the file is uploaded.',
+  })
+  session.upload('scan', 'failed')
+  session.markAll(uploadProblems(session.snapshot().uploads, ['scan']))
+  expect(session.snapshot().errors).toEqual({
+    scan: 'This file was not uploaded. Try again or remove it.',
+  })
+  // A field that a rule took away holds nobody back.
+  expect(uploadProblems(session.snapshot().uploads, ['title'])).toEqual({})
+  session.upload('scan', undefined)
+  expect(session.snapshot()).toMatchObject({ uploads: {}, errors: {} })
 })

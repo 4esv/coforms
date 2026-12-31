@@ -38,7 +38,29 @@ export interface Snapshot {
   readonly submitWaits: boolean
   /** Answers that another tab or device changed, by key. */
   readonly elsewhere: Values | undefined
+  /** The files that are on their way or did not arrive, by field. */
+  readonly uploads: Readonly<Record<string, 'sending' | 'failed'>>
 }
+
+/** Why a form may not go on: a file of one of these fields is not with the server. */
+export const uploadProblems = (
+  uploads: Snapshot['uploads'],
+  fields: readonly string[]
+): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    fields.flatMap((key) =>
+      uploads[key] === undefined
+        ? []
+        : [
+            [
+              key,
+              uploads[key] === 'sending'
+                ? 'Wait until the file is uploaded.'
+                : 'This file was not uploaded. Try again or remove it.',
+            ],
+          ]
+    )
+  )
 
 /** The part of the synced store that a session uses (interface/app/sync.ts). */
 export interface Outlet {
@@ -90,6 +112,7 @@ export class DraftSession {
     errors: {},
     submitWaits: false,
     elsewhere: undefined,
+    uploads: {},
   }
   /** What the server holds, as far as this session knows. */
   #server: Values = {}
@@ -180,6 +203,13 @@ export class DraftSession {
     this.#dirty.add(key)
     if (this.#timer !== undefined) clearTimeout(this.#timer)
     this.#timer = setTimeout(() => void this.settle(), PAUSE_MS)
+  }
+
+  /** How the file of a field stands. One that arrived or went away leaves no error behind. */
+  upload = (key: string, state: 'sending' | 'failed' | undefined): void => {
+    const { [key]: _, ...uploads } = this.#snapshot.uploads
+    const { [key]: __, ...errors } = this.#snapshot.errors
+    this.#change({ uploads: state === undefined ? uploads : { ...uploads, [key]: state }, errors })
   }
 
   /** Say what is wrong with one field, or that nothing is. */

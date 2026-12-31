@@ -3,14 +3,17 @@
 
 import { createContext, type ReactNode, useContext, useMemo } from 'react'
 import type { JsonValue } from '../../../app/form.js'
-import { type FileValue, readFileUrl, uploadFile } from '../../../client/client.js'
+import { type FileValue, type Limits, readFileUrl, uploadFile } from '../../../client/client.js'
 import { problemOf } from '../../lib/errors.js'
 
 export interface Files {
   /** Send a file for a field. Answers the value of the field, or throws a Problem. */
   readonly send: (field: string, file: File) => Promise<FileValue>
   readonly url: (field: string) => string
+  /** Say that a file is on its way or did not arrive; undefined when the field is at rest. */
+  readonly tell?: ((field: string, state: UploadState) => void) | undefined
 }
+export type UploadState = 'sending' | 'failed' | undefined
 
 const FilesContext = createContext<Files | undefined>(undefined)
 export const useFiles = (): Files | undefined => useContext(FilesContext)
@@ -19,9 +22,11 @@ export const useFiles = (): Files | undefined => useContext(FilesContext)
 export function FilesOf(props: {
   readonly instanceId: string
   readonly ready?: () => Promise<unknown>
+  /** Hears how each upload stands, for a form that must not go out without its file. */
+  readonly onUpload?: Files['tell']
   readonly children: ReactNode
 }): ReactNode {
-  const { instanceId, ready } = props
+  const { instanceId, ready, onUpload } = props
   const files = useMemo<Files>(
     () => ({
       send: async (field, file) => {
@@ -33,8 +38,9 @@ export function FilesOf(props: {
         }
       },
       url: (field) => readFileUrl(instanceId, field, true),
+      tell: onUpload,
     }),
-    [instanceId, ready]
+    [instanceId, ready, onUpload]
   )
   return <FilesContext value={files}>{props.children}</FilesContext>
 }
@@ -56,6 +62,26 @@ export function fileOf(value: JsonValue | undefined):
     ...(typeof size === 'number' ? { size } : {}),
     stored: typeof id === 'string',
   }
+}
+
+const KINDS: readonly (readonly [string, RegExp])[] = [
+  ['PDF', /pdf$/],
+  ['picture', /^image\//],
+  ['text', /^text\//],
+  ['Office document', /msword|ms-|officedocument|opendocument/],
+  ['zip', /zip$/],
+]
+
+/** What the server takes, before somebody chooses a file: "PDF or picture, up to 20 MB." */
+export function takes(limits: Limits): string {
+  const names = KINDS.filter(([, type]) => limits.fileTypes.some((each) => type.test(each))).map(
+    ([name]) => name
+  )
+  const kinds = [names.slice(0, -1).join(', '), names.at(-1)].filter(Boolean).join(' or ')
+  const size = (limits.fileBytes / 1024 / 1024).toLocaleString(undefined, {
+    maximumFractionDigits: 1,
+  })
+  return `${kinds === '' ? 'A file' : kinds}, up to ${size} MB.`
 }
 
 /** "48 KB", "1.2 MB". */
