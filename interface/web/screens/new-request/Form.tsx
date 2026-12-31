@@ -18,6 +18,7 @@ import { usePeople, useSession } from '../../lib/session.js'
 import { useShortcut } from '../../lib/shortcuts.js'
 import { count, exactTime, humanize } from '../../lib/words.js'
 import { FilesOf, FormSections, type FormState, focusField, labelOf } from '../../ui/form/index.js'
+import { commitTyped } from '../../ui/form/typed.js'
 import { CommentIcon } from '../../ui/icons.js'
 import { FormBar, Frame, SectionButton, SectionNav, WhatNext } from './Frame.js'
 import css from './fill.module.css'
@@ -207,9 +208,16 @@ export function FormOfDraft(props: {
     await session.begin()
     navigate(to.review(session.instanceId))
   }
+  // An amount that is still being typed belongs to the request, so the form reads itself after it.
+  const latest = useRef(next)
+  latest.current = next
+  const go = (): void => {
+    commitTyped()
+    requestAnimationFrame(() => void latest.current())
+  }
   useShortcut(
     { keys: 'mod+enter', label: fill.reviewed ? 'Review the request' : 'Submit the request' },
-    () => void next()
+    go
   )
   const { missing } = asks
   const wrong = Object.keys(now.errors).filter((key) => !missing.includes(key)).length
@@ -263,7 +271,10 @@ export function FormOfDraft(props: {
             label="Save and close"
             data-start=""
             isDisabled={!now.started && !session.loose && now.save.kind === 'none'}
-            onClick={() => void closeTo(session)}
+            onClick={() => {
+              commitTyped()
+              void closeTo(session)
+            }}
           />
           <Button
             label={
@@ -277,7 +288,7 @@ export function FormOfDraft(props: {
             isLoading={running}
             isDisabled={now.submitWaits || (!online && sync.store === undefined)}
             data-submit=""
-            onClick={() => void next()}
+            onClick={go}
           />
         </FormBar>
       }

@@ -21,6 +21,7 @@ import {
   type SectionState,
 } from '../../ui/form/index.js'
 import type { Values } from '../../ui/form/model.js'
+import { onLeaving } from './leaving.js'
 import { type DraftSession, HANDLERS, type Snapshot, sessionOf } from './session.js'
 
 export interface Fill {
@@ -79,7 +80,9 @@ export function useFill(props: {
       event.preventDefault()
     }
     window.addEventListener('beforeunload', closing)
+    const stop = onLeaving(() => void session.settle())
     return () => {
+      stop()
       window.removeEventListener('beforeunload', closing)
       void session.settle()
     }
