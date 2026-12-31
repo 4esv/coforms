@@ -5,7 +5,13 @@ import { type FlowDefinition, parse } from '../engine/definition.js'
 import { classifyChange } from '../engine/edit.js'
 import { contentHash } from '../engine/instance.js'
 import { mergeDefinitions } from '../engine/merge.js'
-import { removeStep, stepOf } from '../interface/app/builder/edits.js'
+import {
+  addStep,
+  removeStep,
+  renameStep,
+  stepName,
+  stepOf,
+} from '../interface/app/builder/edits.js'
 import { valueAt } from '../interface/app/builder/merge.js'
 import { type BuilderModel, conditionOf } from '../interface/app/builder/model.js'
 import { divideStep } from '../interface/app/builder/parts.js'
@@ -20,7 +26,7 @@ import {
 import { problemsOf } from '../interface/web/screens/builder/state/problems.js'
 import { dropField, editField } from '../interface/web/screens/builder/state/shared.js'
 import { type BuilderStore, openBuilder } from '../interface/web/screens/builder/state/store.js'
-import { setOutcomeWay } from '../interface/web/screens/builder/workflow/acts.js'
+import { addStepAt, setOutcomeWay } from '../interface/web/screens/builder/workflow/acts.js'
 
 // Issue #294, DF-3, RT-2, S03, A1, A4, A5: two people in one form, as each of
 // them sees it. Two open forms of the interface run against a double of the
@@ -488,4 +494,36 @@ test('#294 DF-2 a publication while another person types takes nothing from them
   expect(priya.see().save.state).toBe('saved')
   expect(saved(CITY)).toBe('Town')
   expect(dana.see().definition).toEqual(priya.see().definition)
+})
+
+test('#294 DF-3 two people who add a step at the same time get two steps, and a name gives each its key', async () => {
+  const dana = await sit('dana')
+  const priya = await sit('priya')
+  await Promise.all([
+    dana.change('add', (model) => addStepAt(model, 2, 'Approval', 'a1b2c3')),
+    priya.change('add', (model) => addStepAt(model, 2, 'Approval', 'd4e5f6')),
+  ])
+  await settle()
+  const names = (seat: Seat): readonly string[] => seat.see().model.steps.map(stepName)
+  expect(names(dana)).toEqual(['Request', 'Manager', 'Approval', 'Approval', 'Finance'])
+  expect(names(priya)).toEqual(names(dana))
+  await dana.change('step:step_a1b2c3/name', (model) => renameStep(model, 'step_a1b2c3', 'Legal'))
+  await priya.change('name', (model) => renameStep(model, 'step_d4e5f6', 'HR check'))
+  await settle()
+  expect([...dana.see().model.steps.map((step) => step.key)].sort()).toEqual([
+    'finance',
+    'hr_check',
+    'legal',
+    'manager',
+    'request',
+  ])
+  expect(names(priya)).toEqual(expect.arrayContaining(['Legal', 'HR check']))
+  // From the page of the fields it is the same.
+  await Promise.all([
+    dana.change('add', (model) => addStep(model, 1, '0a0a0a')),
+    priya.change('add', (model) => addStep(model, 1, '0b0b0b')),
+  ])
+  await settle()
+  expect(names(dana).filter((name) => name === 'Step 6')).toHaveLength(2)
+  expect(priya.see().conflicts).toEqual([])
 })

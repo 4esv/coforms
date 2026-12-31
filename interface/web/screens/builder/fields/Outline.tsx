@@ -16,7 +16,7 @@ import { CONTROL_NAMES } from '../state/controls.js'
 import { CONTROL_ICONS, SectionIcon } from '../state/icons.js'
 import { placeOf } from '../state/places.js'
 import { partsOfStep, sectionName } from '../state/sections.js'
-import { accessOf } from '../state/shared.js'
+import { accessOf, token } from '../state/shared.js'
 import { useFieldsTab } from './commands.js'
 import { type Dragged, endDrag, startDrag, useDrop } from './drag.js'
 import css from './fields.module.css'
@@ -126,7 +126,7 @@ export function Outline(props: { readonly onOpen?: () => void }): ReactNode {
             onClick={() => {
               let key = ''
               builder.edit(`add step ${builder.model.steps.length}`, (model) => {
-                key = addStep(model, builder.stepIndex + 1)
+                key = addStep(model, builder.stepIndex + 1, token())
               })
               builder.select(key)
             }}

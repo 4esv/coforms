@@ -20,6 +20,7 @@ import { usePhone } from '../../../ui/table.js'
 import { Here, Split } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
 import { partsOf } from '../state/places.js'
+import { token } from '../state/shared.js'
 import { addStepAt, orderAfter } from './acts.js'
 import { Diagram, graphOf } from './Diagram.js'
 import { labelOfOutcome } from './facts.js'
@@ -59,8 +60,8 @@ export default function WorkflowTab(): ReactNode {
   }
   const add = (at: number): void => {
     let key = ''
-    builder.edit('steps/add', (next) => {
-      key = addStepAt(next, at, 'Approval')
+    builder.edit(`steps/add ${token()}`, (next) => {
+      key = addStepAt(next, at, 'Approval', token())
     })
     if (key === '') return
     select(key)
