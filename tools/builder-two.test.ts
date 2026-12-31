@@ -7,7 +7,7 @@ import { contentHash } from '../engine/instance.js'
 import { mergeDefinitions } from '../engine/merge.js'
 import { removeStep, stepOf } from '../interface/app/builder/edits.js'
 import { valueAt } from '../interface/app/builder/merge.js'
-import type { BuilderModel } from '../interface/app/builder/model.js'
+import { type BuilderModel, conditionOf } from '../interface/app/builder/model.js'
 import { divideStep } from '../interface/app/builder/parts.js'
 import type { openRealtime, Present, RealtimeOptions } from '../interface/app/realtime.js'
 import { setClient } from '../interface/client/client.js'
@@ -17,8 +17,10 @@ import {
   tabOfConflict,
   whoWords,
 } from '../interface/web/screens/builder/state/places.js'
+import { problemsOf } from '../interface/web/screens/builder/state/problems.js'
 import { dropField, editField } from '../interface/web/screens/builder/state/shared.js'
 import { type BuilderStore, openBuilder } from '../interface/web/screens/builder/state/store.js'
+import { setOutcomeWay } from '../interface/web/screens/builder/workflow/acts.js'
 
 // Issue #294, DF-3, RT-2, S03, A1, A4, A5: two people in one form, as each of
 // them sees it. Two open forms of the interface run against a double of the
@@ -350,4 +352,140 @@ test('#294 WF-6 a step gets parts while another person changes who decides: one 
     for (const store of open.splice(0)) store.close()
     await settle()
   }
+})
+
+test('#294 A1 a condition reads a field that another person removes: both are told, in words', async () => {
+  const dana = await sit('dana')
+  const priya = await sit('priya')
+  await Promise.all([
+    dana.change('remove', (model) => dropField(model, 'request', 'cost')),
+    priya.change('step:finance/skip', (model) => {
+      const step = stepOf(model, 'finance')
+      if (step !== undefined) step.skipWhen = conditionOf({ '<': [{ var: 'cost' }, 50] })
+    }),
+  ])
+  await settle()
+  const words = 'A condition of Finance reads a field that does not exist: cost'
+  expect(priya.see().notice?.words).toBe(`After a change by Dana Ruiz: ${words}`)
+  expect(problemsOf(dana.see().model).map((entry) => entry.words)).toEqual([words])
+  // Dana takes her removal back, and the form is whole again.
+  await dana.act((builder) => builder.undo())
+  await settle()
+  expect(problemsOf(priya.see().model).filter((entry) => entry.level === 'error')).toEqual([])
+})
+
+test('#294 A1 an outcome leads to a step that another person removes: the page says which one', async () => {
+  const dana = await sit('dana')
+  const priya = await sit('priya')
+  await Promise.all([
+    dana.change('steps/remove', (model) => removeStep(model, 'finance')),
+    priya.change('step:manager/way', (model) => {
+      const step = stepOf(model, 'manager')
+      if (step !== undefined) setOutcomeWay(step, 'approve', 'step:finance')
+    }),
+  ])
+  await settle()
+  const words = '“Approve” in Manager leads to a step that is not there'
+  expect(priya.see().save).toMatchObject({ state: 'refused', reason: `Not saved: ${words}` })
+  expect(priya.see().notice?.words).toContain(`After a change by Dana Ruiz: ${words}`)
+  expect(stepOf(dana.see().model, 'manager')?.transitions, 'Dana keeps a valid form').toEqual({})
+  await priya.act((builder) => builder.undo())
+  await settle()
+  expect(priya.see().save).toMatchObject({ state: 'saved', reason: '' })
+})
+
+test('#294 an undo of what another person built on says what it breaks', async () => {
+  const dana = await sit('dana')
+  const priya = await sit('priya')
+  await dana.change('add', (model) => {
+    stepOf(model, 'request')?.fields.push({
+      key: 'days',
+      label: 'Days',
+      control: 'number',
+      options: '',
+      required: false,
+      section: '',
+    })
+  })
+  await settle()
+  await priya.change('step:finance/skip', (model) => {
+    const step = stepOf(model, 'finance')
+    if (step !== undefined) step.skipWhen = conditionOf({ '<': [{ var: 'days' }, 2] })
+  })
+  await settle()
+  await dana.act((builder) => builder.undo())
+  expect(dana.see().notice?.words).toBe(
+    'A condition of Finance reads a field that does not exist: days'
+  )
+  // A change of the same field by another person keeps it, and says so.
+  await dana.act((builder) => builder.redo())
+  await settle()
+  await priya.label('days', 'Working days')
+  await settle()
+  await dana.act((builder) => builder.undo())
+  expect(dana.see().notice?.words).toBe('Working days stays as it is: someone changed it after you')
+})
+
+test('#294 I15 a minute without a connection loses nothing, and the page counts what waits', async () => {
+  const dana = await sit('dana')
+  const priya = await sit('priya')
+  desk.down.add('priya')
+  await dana.label('cost', 'Price')
+  await settle()
+  speaker.run('priya', () => desk.live.get('priya')?.onMode('offline'))
+  speaker.run('priya', () => desk.live.get('priya')?.onMode('polling'))
+  await settle()
+  expect(priya.see().save.words, 'nothing of hers waits').toBe(
+    'Offline. All your changes are saved'
+  )
+  await priya.label('city', 'Town')
+  await settle(60_000)
+  expect(priya.see().save.words).toBe('Offline. 1 change is not saved on the server')
+  desk.down.delete('priya')
+  await settle(5000)
+  expect(priya.see().save.state).toBe('saved')
+  expect([saved(CITY), saved('/steps/request/fields/cost/label')]).toEqual(['Town', 'Price'])
+  expect(dana.see().definition).toEqual(priya.see().definition)
+})
+
+test('#294 A4 DF-5 a person who may not build any more reads so, and what they typed waits', async () => {
+  const dana = await sit('dana')
+  const priya = await sit('priya')
+  desk.right.priya = 'none'
+  await priya.label('city', 'Town')
+  await settle()
+  const reason =
+    'Not saved: you no longer have the access that this change needs. It is kept on this device.'
+  expect(priya.see().save).toMatchObject({ state: 'refused', words: 'Not saved', reason })
+  // The page of a person without access is not offline, also when others go on.
+  await dana.label('cost', 'Price')
+  await settle(10_000)
+  expect(priya.see().save).toMatchObject({ state: 'refused', reason })
+  await priya.act((builder) => builder.undo())
+  await settle(10_000)
+  expect(priya.see().save).toMatchObject({
+    state: 'refused',
+    words: 'No access',
+    reason: 'You no longer have access to this form.',
+  })
+  await priya.act((builder) => builder.redo())
+  desk.right.priya = 'build'
+  tell('config.grant.changed@1')
+  await settle()
+  expect(priya.see().save).toMatchObject({ state: 'saved', reason: '' })
+  expect([saved(CITY), saved('/steps/request/fields/cost/label')]).toEqual(['Town', 'Price'])
+})
+
+test('#294 DF-2 a publication while another person types takes nothing from them', async () => {
+  const dana = await sit('dana')
+  const priya = await sit('priya')
+  await priya.label('city', 'Tow')
+  await dana.act((builder) => builder.flush())
+  desk.version = 2
+  tell('config.definition.published@1')
+  await priya.label('city', 'Town')
+  await settle()
+  expect(priya.see().save.state).toBe('saved')
+  expect(saved(CITY)).toBe('Town')
+  expect(dana.see().definition).toEqual(priya.see().definition)
 })

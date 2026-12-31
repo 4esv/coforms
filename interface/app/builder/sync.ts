@@ -58,8 +58,10 @@ export type Sync = {
   readonly view: () => Definition
   readonly server: () => ServerDraft
   readonly state: () => SaveState
-  /** Why the server refused the last write; empty otherwise. */
+  /** Why the server refused the last write, or the last read; empty otherwise. */
   readonly reason: () => string
+  /** Whether the server refused because of what this person may do: signed out, or without the right. */
+  readonly barred: () => boolean
   readonly conflicts: () => readonly Conflict[]
   /** Whether an edit is not on the server yet. */
   readonly pending: () => boolean
@@ -72,6 +74,8 @@ export type Sync = {
   readonly close: () => void
 }
 
+type Refusal = { readonly reason: string; readonly status: number }
+
 const RETRY_MS = 3000
 
 export function createSync(initial: ServerDraft, deps: SyncDeps): Sync {
@@ -83,7 +87,9 @@ export function createSync(initial: ServerDraft, deps: SyncDeps): Sync {
   let conflicts: readonly Conflict[] = []
   let timer: unknown
   let unreachable = false
-  let refused: { readonly definition: Definition; readonly reason: string } | undefined
+  let refused: (Refusal & { readonly definition: Definition }) | undefined
+  /** The server answers and does not let this person read the draft any more. */
+  let unread: Refusal | undefined
   // Reads and writes run one after the other, so an answer never applies to a
   // draft that another answer replaced.
   let queue: Promise<void> = Promise.resolve()
@@ -96,6 +102,10 @@ export function createSync(initial: ServerDraft, deps: SyncDeps): Sync {
       view
     )
   const pending = (): boolean => !same(sendable(), server.definition)
+
+  /** The refusal that stands: of what waits as it is now, else of the read. */
+  const refusal = (): Refusal | undefined =>
+    refused !== undefined && pending() && same(refused.definition, sendable()) ? refused : unread
 
   /** What the server holds at the place of a conflict now. */
   const theirsAt = (conflict: Conflict): unknown => atConflict(server.definition, conflict)
@@ -132,8 +142,21 @@ export function createSync(initial: ServerDraft, deps: SyncDeps): Sync {
 
   const read = async (): Promise<void> => {
     const from = server.definition
-    const next = await deps.read()
+    let next: ServerDraft
+    try {
+      next = await deps.read()
+    } catch (error: unknown) {
+      if (!(error instanceof RequestRefused) || error.status >= 500) throw error
+      unread = { reason: error.error, status: error.status }
+      unreachable = false
+      deps.onState()
+      return
+    }
     if (closed) return
+    const news = unreachable || unread !== undefined
+    unreachable = false
+    unread = undefined
+    if (news) deps.onState()
     if (next.draftHash !== undefined && next.draftHash === server.draftHash) {
       server = { ...server, version: next.version }
       return
@@ -147,7 +170,11 @@ export function createSync(initial: ServerDraft, deps: SyncDeps): Sync {
     let last = ''
     for (let attempt = 0; attempt < 6 && pending(); attempt += 1) {
       const definition = sendable()
-      if (refused !== undefined && same(refused.definition, definition)) return
+      if (refused !== undefined && same(refused.definition, definition)) {
+        // Nothing to say twice; a read still finds out whether the server is back.
+        if (unreachable) await read()
+        return
+      }
       try {
         const answer = await deps.write({
           version: server.version,
@@ -156,6 +183,7 @@ export function createSync(initial: ServerDraft, deps: SyncDeps): Sync {
         })
         unreachable = false
         refused = undefined
+        unread = undefined
         rebase(answer, definition)
       } catch (error: unknown) {
         if (error instanceof RequestRefused && error.status === 409) {
@@ -165,7 +193,8 @@ export function createSync(initial: ServerDraft, deps: SyncDeps): Sync {
           continue
         }
         if (error instanceof RequestRefused && error.status < 500) {
-          refused = { definition, reason: error.error }
+          unreachable = false
+          refused = { definition, reason: error.error, status: error.status }
           deps.onState()
           return
         }
@@ -173,7 +202,7 @@ export function createSync(initial: ServerDraft, deps: SyncDeps): Sync {
       }
     }
     if (pending() && last !== '') {
-      refused = { definition: sendable(), reason: last }
+      refused = { definition: sendable(), reason: last, status: 409 }
       deps.onState()
     }
   }
@@ -184,10 +213,6 @@ export function createSync(initial: ServerDraft, deps: SyncDeps): Sync {
       if (closed) return
       try {
         await work()
-        if (unreachable) {
-          unreachable = false
-          deps.onState()
-        }
       } catch {
         unreachable = true
         if (closed) return
@@ -223,11 +248,12 @@ export function createSync(initial: ServerDraft, deps: SyncDeps): Sync {
     state: () => {
       if (unreachable) return 'offline'
       const waiting = pending()
-      if (waiting && refused !== undefined && same(refused.definition, sendable())) return 'refused'
+      if (refusal() !== undefined) return 'refused'
       if (waiting) return 'saving'
       return conflicts.length > 0 ? 'conflict' : 'saved'
     },
-    reason: () => refused?.reason ?? '',
+    reason: () => refusal()?.reason ?? '',
+    barred: () => [401, 403, 404].includes(refusal()?.status ?? 0),
     conflicts: () => conflicts,
     pending,
     edit: (next) => {
@@ -243,7 +269,11 @@ export function createSync(initial: ServerDraft, deps: SyncDeps): Sync {
       settle()
       if (pending()) schedule(0)
     },
-    flush: () => run(write),
+    flush: () => {
+      // Asked to save now, so what was refused gets another try: the right may be back.
+      refused = undefined
+      return run(write)
+    },
     refresh: () => run(read),
     close: () => {
       if (timer !== undefined) clearTimer(timer)

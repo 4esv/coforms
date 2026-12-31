@@ -34,11 +34,14 @@ import {
   listGroups,
   listTeams,
   listUsers,
+  RequestRefused,
   readDraft,
   readFlowDiff,
   readLog,
   writeDraft,
 } from '../../../../client/client.js'
+import { problemOf, sentence } from '../../../lib/errors.js'
+import { allProblems } from '../workflow/problems.js'
 import { partsOf, placeName, placeOf, placeOfPath } from './places.js'
 
 /** One thing that a step can go to, with the words that show it. */
@@ -213,6 +216,7 @@ export async function openBuilder(options: StoreOptions): Promise<BuilderStore> 
   let saving = false
   // The person whose save the draft is, until the log has it (ADR 0022).
   let savedBy: string | undefined
+  let known: readonly string[] = []
 
   const sync = createSync(serverDraft(draft), {
     read: async () => {
@@ -234,7 +238,7 @@ export async function openBuilder(options: StoreOptions): Promise<BuilderStore> 
       if (ready) publish()
     },
     onRemote: (paths) => {
-      if (ready) void markRemote(paths)
+      if (ready) void markRemote(paths, freshErrors())
     },
     store: deviceStore(`coforms.builder.${me}.${slug}`),
     ...(options.pauseMs === undefined ? {} : { pauseMs: options.pauseMs }),
@@ -265,21 +269,56 @@ export async function openBuilder(options: StoreOptions): Promise<BuilderStore> 
   const saveInfo = (): SaveInfo => {
     const state = sync.state()
     const open = sync.conflicts().length
-    const waiting = changedPlaces(sync.server().definition, sync.view()).length - open
-    const amount = Math.max(1, waiting)
+    const waiting = sync.pending()
+    // An edit may touch several settings of one field; people count the fields.
+    // The lists of what a step shows follow its fields, so they are no change of their own.
+    const paths = changedPlaces(sync.server().definition, sync.view())
+      .filter((path) => !/\/(?:visible|editable)$/.test(path))
+      .map(placeOfPath)
+    const amount = Math.max(1, new Set(paths).size)
     const words = {
       saved: 'All changes saved',
       saving: 'Saving',
-      offline: `Offline. ${amount} ${amount === 1 ? 'change is' : 'changes are'} not saved on the server`,
+      offline: waiting
+        ? `Offline. ${amount} ${amount === 1 ? 'change is' : 'changes are'} not saved on the server`
+        : 'Offline. All your changes are saved',
       conflict: open === 1 ? '1 conflict' : `${open} conflicts`,
-      refused: 'Not saved',
+      refused: waiting ? 'Not saved' : 'No access',
     }[state]
     return {
       state,
       words,
-      reason: sync.reason(),
+      reason: state === 'refused' ? refusalWords(waiting) : '',
       ...(savedAt === undefined ? {} : { at: savedAt }),
     }
+  }
+
+  /** Why the server refused, in words of the form where the form shows the reason. */
+  function refusalWords(waiting: boolean): string {
+    if (sync.barred()) {
+      return waiting
+        ? 'Not saved: you no longer have the access that this change needs. It is kept on this device.'
+        : 'You no longer have access to this form.'
+    }
+    const lost = errorsOf().find((words) => words.endsWith('leads to a step that is not there'))
+    const { message } = problemOf(new RequestRefused(422, sync.reason(), []))
+    const plain = message.replace(/^The (?:definition|merged draft) is not valid: /, '')
+    return `Not saved: ${lost ?? sentence(plain.replace(/^flow definition: /, ''))}`
+  }
+
+  /** What makes the form as it is now one that nobody can use, in words. */
+  function errorsOf(): readonly string[] {
+    const people = { membersOf: (target: string) => members.get(target), words: targetWords }
+    return allProblems(readModel(sync.view()), people)
+      .filter((entry) => entry.level === 'error')
+      .map((entry) => entry.words)
+  }
+
+  /** The errors that came with the last change of somebody else, or with an undo. */
+  function freshErrors(): string[] {
+    const before = known
+    known = errorsOf()
+    return known.filter((words) => !before.includes(words))
   }
 
   const acts: BuilderActs = {
@@ -298,6 +337,7 @@ export async function openBuilder(options: StoreOptions): Promise<BuilderStore> 
       history.record(before, next, place, Date.now())
       following = undefined
       sync.edit(next)
+      known = errorsOf()
     },
     select: (nextStep, nextFields = []) => {
       following = undefined
@@ -347,6 +387,7 @@ export async function openBuilder(options: StoreOptions): Promise<BuilderStore> 
     model: readModel(sync.view()),
   }
   let view: Builder = render()
+  known = errorsOf()
   ready = true
 
   function render(): Builder {
@@ -417,9 +458,11 @@ export async function openBuilder(options: StoreOptions): Promise<BuilderStore> 
     if (entry === undefined) return
     following = undefined
     sync.edit(entry.definition)
-    if (entry.kept.length === 0) return
     const kept = [...new Set(entry.kept.map((path) => placeName(view.model, placeOfPath(path))))]
-    acts.say(`${kept.join(', ')} stays as it is: someone changed it after you`)
+    const words = freshErrors()
+    if (kept.length > 0)
+      words.unshift(`${kept.join(', ')} stays as it is: someone changed it after you`)
+    if (words.length > 0) acts.say(words.join('. '))
   }
 
   /** Tell the others where this person is (RT-2). */
@@ -443,7 +486,7 @@ export async function openBuilder(options: StoreOptions): Promise<BuilderStore> 
   }
 
   /** Mark what another person changed, with their name once the log gives it (S03). */
-  async function markRemote(paths: readonly string[]): Promise<void> {
+  async function markRemote(paths: readonly string[], errors: readonly string[]): Promise<void> {
     const places = [...new Set(paths.map(placeOfPath))]
     if (places.length === 0) return
     readChangesSoon()
@@ -453,7 +496,9 @@ export async function openBuilder(options: StoreOptions): Promise<BuilderStore> 
       recent.set(place, author)
       authors.set(place, author)
     }
-    publish()
+    // Two edits that fit side by side can still make one form that nobody can use.
+    if (errors.length > 0) acts.say(`After a change by ${author}: ${errors.join('. ')}`)
+    else publish()
     setTimeout(() => {
       for (const place of places) recent.delete(place)
       publish()
@@ -494,6 +539,8 @@ export async function openBuilder(options: StoreOptions): Promise<BuilderStore> 
     onChanged: (change) => {
       if (!change.eventType.startsWith('config.')) return
       void sync.refresh()
+      // What was refused may be allowed again.
+      if (change.eventType === 'config.grant.changed@1' && sync.barred()) void sync.flush()
       if (change.eventType !== 'config.definition.changed@1') void acts.reload().catch(() => {})
     },
     onPresence: (present) => {
