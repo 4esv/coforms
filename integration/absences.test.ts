@@ -264,6 +264,33 @@ test('S21 I8 an administrator sets it with a reason, and nobody else does', asyn
   expect(own.absences.every(({ state }) => state === 'over')).toBe(true)
 })
 
+test('I8 AS-8 an absence does not tell which forms there are', async () => {
+  const quiet = 'quiet-plans'
+  await done(eric.send('POST', '/flows', { slug: quiet, title: 'Quiet plans' }))
+  const { version, definition } = await eric.get<{ version: number; definition: unknown }>(
+    `/flows/${SLUG}/draft`
+  )
+  expect(version).toBeGreaterThan(0)
+  await done(eric.send('PUT', `/flows/${quiet}/draft`, { version: 1, definition }))
+  await done(eric.send('POST', `/flows/${quiet}/publish`, { version: 1 }))
+  const name = async (who: DemoPerson, flow: string) => {
+    const days = { from: day(40), until: day(41) }
+    const answer = await who.send('POST', '/me/absences', {
+      standIn: james.id,
+      ...days,
+      flows: [flow],
+    })
+    return [answer.status, ((await answer.json()) as { error?: string }).error]
+  }
+  await priya.get(`/flows/${quiet}`, 403)
+  expect(await name(priya, quiet)).toEqual([400, `you have no published form ${quiet}`])
+  expect(await name(priya, 'no-such-form')).toEqual([
+    400,
+    'you have no published form no-such-form',
+  ])
+  expect(await name(priya, SLUG)).toEqual([201, undefined])
+})
+
 test('S21 AS-8 two absences sent at once for the same days: one lands (I5)', async () => {
   const send = () =>
     james.send('POST', '/me/absences', { standIn: priya.id, from: day(40), until: day(45) })

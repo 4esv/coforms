@@ -7,10 +7,40 @@
 import { createHash } from 'node:crypto'
 import type { Context, Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import { HTTPException } from 'hono/http-exception'
 import type { Pool } from 'pg'
 
 /** The largest body that a request may carry: a definition or the values of one form. */
 export const MAX_BODY_BYTES = 1024 * 1024
+
+/**
+ * How many objects and lists may stand inside each other in a body. The deepest
+ * definition has a few dozen. A deeper value is stored in a moment, and then every
+ * read that writes it out again runs out of stack (I8).
+ */
+export const MAX_BODY_DEPTH = 100
+
+/** The JSON of a body. It throws for a body that is no JSON, and answers 400 to one that is too deep. */
+export async function readJson(c: Context): Promise<unknown> {
+  const body: unknown = await c.req.json()
+  if (isDeeper(body, MAX_BODY_DEPTH)) {
+    const error = `the body has more than ${MAX_BODY_DEPTH} objects or lists inside each other`
+    throw new HTTPException(400, { res: c.json({ error }, 400) })
+  }
+  return body
+}
+
+/** Level by level and not by calling itself, because the value may be deeper than the stack. */
+function isDeeper(value: unknown, most: number): boolean {
+  let level = holders([value])
+  for (let depth = 0; depth < most && level.length > 0; depth += 1) {
+    level = level.flatMap((one) => holders(Object.values(one)))
+  }
+  return level.length > 0
+}
+
+const holders = (values: readonly unknown[]): readonly object[] =>
+  values.filter((one) => typeof one === 'object' && one !== null)
 
 /**
  * Whether the page that a request names as its origin is a page of this

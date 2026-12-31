@@ -46,10 +46,17 @@ import {
 } from '../engine/comments.js'
 import { compileRules } from '../engine/compile.js'
 import { STEP_DECIDED } from '../engine/decide.js'
-import { type FlowDefinition, type FlowStep, type JsonValue, parse } from '../engine/definition.js'
+import {
+  type FlowDefinition,
+  type FlowStep,
+  fieldsOf,
+  type JsonValue,
+  parse,
+} from '../engine/definition.js'
 import { definitionDiff, type VersionRef } from '../engine/diff.js'
 import { dryRun } from '../engine/dryrun.js'
 import { classifyChange, type DefinitionChange } from '../engine/edit.js'
+import { isOverLimit } from '../engine/fields.js'
 import { fileIds } from '../engine/files.js'
 import {
   changeTitle,
@@ -210,7 +217,7 @@ import {
 import { type Door, refusalOf } from './door.js'
 import { maxFileBytes, mountFiles, readStoredFiles } from './files.js'
 import { readFont } from './fonts.js'
-import { mountDemoLimit, mountGuard, ownOrigin } from './guard.js'
+import { mountDemoLimit, mountGuard, ownOrigin, readJson } from './guard.js'
 import { newOperationId } from './ids.js'
 import { mountInbox } from './inbox.js'
 import {
@@ -237,7 +244,13 @@ import {
   type Scope,
 } from './realtime.js'
 import { mountReports } from './reports.js'
-import { mountRequestNumbers, readNumbers, readRequests, requestId } from './requests.js'
+import {
+  formsKnownTo,
+  mountRequestNumbers,
+  readNumbers,
+  readRequests,
+  requestId,
+} from './requests.js'
 import { mountSearch } from './search.js'
 import { sessionExtras } from './session.js'
 import { isRead, readSources, runRead } from './sources.js'
@@ -1599,6 +1612,14 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         403
       )
     }
+    // A draft holds what a submit would refuse, and to lay out a megabyte holds the server.
+    const values = instance.submitted === false ? view.values : {}
+    const long = published.definition.steps
+      .flatMap(fieldsOf)
+      .find((field) => isOverLimit(field, values[field.key]))
+    if (long !== undefined) {
+      return c.json({ error: `${long.key} is too long for a submission, so for a PDF too` }, 409)
+    }
     const requests = await readRequests(pool)
     const number = requests.get(instanceId)?.number ?? 'Request'
     const pdf = renderInstancePdf({
@@ -1921,8 +1942,8 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
     if (!isRead(connectors, name)) {
       return c.json({ error: 'only a configured operation that reads can be tried' }, 400)
     }
-    const body: unknown = await c.req.json().catch(() => undefined)
-    const given = isRecord(body) && isRecord(body.params) ? body.params : {}
+    const params = (await readJsonObject(c))?.params
+    const given = isRecord(params) ? params : {}
     let data: JsonValue | undefined
     const outcome = await runRead(
       pool,
@@ -2251,6 +2272,13 @@ async function serveOperation(
   const naming = COMMENT_TYPES.has(String(body.type)) || body.type === ABSENCE_CHANGE_TYPE
   const person = naming ? await personSource(pool, log) : undefined
   const payload = isRecord(intent.payload) ? intent.payload : {}
+  const knowsFlow =
+    body.type === ABSENCE_CHANGE_TYPE && payload.flows !== undefined
+      ? await formsKnownTo(
+          pool,
+          readerOf(auth.principal, log, await rightsNow(pool, log, Date.now(), auth.principal.id))
+        )
+      : undefined
   const undoes = body.type === EVENT_UNDONE ? Number(payload.eventId) : Number.NaN
   const sentMail = Number.isSafeInteger(undoes) ? await readSentMail(pool, undoes) : []
   const acted = typeof payload.instanceId === 'string' ? [payload.instanceId] : []
@@ -2296,6 +2324,7 @@ async function serveOperation(
             resolverFor(starter, data, teamMembers, groupMembers, directory),
           now: () => Date.now(),
           ...(person === undefined ? {} : { person }),
+          ...(knowsFlow === undefined ? {} : { knowsFlow }),
         },
         one
       )
@@ -2931,9 +2960,10 @@ function csrfRefused(c: Context) {
 /** Read a JSON object body, or undefined when the body is not one (#220). */
 async function readJsonObject(c: Context): Promise<Record<string, unknown> | undefined> {
   try {
-    const body = await c.req.json()
+    const body = await readJson(c)
     return isRecord(body) ? body : undefined
-  } catch {
+  } catch (error) {
+    if (error instanceof HTTPException) throw error
     return undefined
   }
 }

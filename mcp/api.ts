@@ -22,6 +22,9 @@ export type Ground = {
   readonly origin: string
 }
 
+/** Where every intent goes (ADR 0010). */
+const OPERATIONS = '/api/v1/operations'
+
 /** A reason why a tool gives no result. A model reads it and corrects its call. */
 export class Refusal extends Error {}
 
@@ -40,8 +43,8 @@ export function segment(name: string): string {
 export class ApiRefusal extends Refusal {
   readonly status: number
   readonly body: JsonObject
-  constructor(status: number, body: JsonObject) {
-    super(sentenceOf(status, body))
+  constructor(status: number, body: JsonObject, writing = false) {
+    super(sentenceOf(status, body, writing))
     this.status = status
     this.body = body
   }
@@ -66,6 +69,7 @@ export type Session = {
 export class Api {
   readonly ground: Ground
   #session: Promise<Session> | undefined
+  #wrote = false
   constructor(ground: Ground) {
     this.ground = ground
   }
@@ -79,9 +83,19 @@ export class Api {
   }
 
   async #send<T>(method: Method, path: string, body?: unknown): Promise<T> {
+    // A check and a try are posts too, and they write nothing.
+    const writing = method === 'PUT' || path === OPERATIONS
     const answer = await this.ground.call(method, path, body)
-    if (answer.status >= 200 && answer.status < 300) return answer.body as T
-    throw new ApiRefusal(answer.status, isObject(answer.body) ? answer.body : {})
+    if (answer.status >= 200 && answer.status < 300) {
+      this.#wrote ||= writing
+      return answer.body as T
+    }
+    throw new ApiRefusal(answer.status, isObject(answer.body) ? answer.body : {}, writing)
+  }
+
+  /** Whether a change of this tool call landed, whatever a later call answers. */
+  get wrote(): boolean {
+    return this.#wrote
   }
 
   /** The person and the key behind the calls. They stay the same for one credential. */
@@ -107,7 +121,7 @@ export class Api {
 
   /** Post one intent (ADR 0010) and answer the payload that the log now holds. */
   async change(id: string, type: string, payload: JsonObject): Promise<JsonObject> {
-    const event = await this.send<{ readonly payload: JsonObject }>('POST', '/api/v1/operations', {
+    const event = await this.send<{ readonly payload: JsonObject }>('POST', OPERATIONS, {
       id,
       type,
       at: this.ground.clock(),
@@ -152,9 +166,11 @@ function holds(held: unknown, asked: unknown): boolean {
 }
 
 const PLEASE_RETRY = 'Nothing was written. Try again in a minute.'
+const LOOK_FIRST =
+  'It may have been written or not. Look whether it is there before you repeat the call; with the same requestKey a repeated call is one change.'
 
 /** An answer that is no result, as a sentence that says what to do next. */
-function sentenceOf(status: number, body: JsonObject): string {
+function sentenceOf(status: number, body: JsonObject, writing: boolean): string {
   const said = plain(typeof body.error === 'string' ? body.error : '')
   if (status === 401) {
     return 'The key does not work: it ended, its date passed, or this installation takes no agents. A person has to make a new one.'
@@ -170,7 +186,7 @@ function sentenceOf(status: number, body: JsonObject): string {
   }
   if (status === 429) return `${said}.`
   if (status >= 500) {
-    return said === '' ? `CoForms could not answer. ${PLEASE_RETRY}` : `${said}. ${PLEASE_RETRY}`
+    return `${said === '' ? 'CoForms could not answer' : said}. ${writing ? LOOK_FIRST : PLEASE_RETRY}`
   }
   if (said.includes('stale')) {
     return 'Nothing was written: somebody changed it since you read it. Read it again, look at what changed, and then decide whether to repeat the call.'

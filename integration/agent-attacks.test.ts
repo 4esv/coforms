@@ -597,3 +597,42 @@ test('AG-6 the endpoint of the assistants takes one message, of a key, from its 
   expect((await send({ ...list, params: { x: 'y'.repeat(1024 * 1024) } })).status).toBe(413)
   expect(await send(list)).toMatchObject({ status: 200 })
 })
+
+test('AG-1 FM-4 no answer of one request stops the reads of everybody', async () => {
+  const rows = [{ control: 'repeating', key: 'rows', label: 'Rows' }]
+  const mail = [{ control: 'email', key: 'mail', label: 'Mail' }]
+  await publish(
+    'attack-values',
+    [{ key: 'review', targets: [{ user: james.id }] }],
+    [...rows, ...mail]
+  )
+  const { key, post } = await makeKey(monica, ['fill', 'submit'], ['attack-values'])
+  const deep = `${'['.repeat(8_000)}${']'.repeat(8_000)}`
+  const start = `{"flow":"attack-values","instanceId":"${randomUUID()}","values":{"rows":[{"a":${deep}}]}}`
+  const sent = await read(
+    fetch(`${demo.origin}/api/v1/operations`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      body: `{"id":"${randomUUID()}","type":"instance.started@1","at":1,"payload":${start}}`,
+    })
+  )
+  expect(sent).toMatchObject({
+    status: 400,
+    body: { error: expect.stringContaining('inside each other') },
+  })
+  // An email address that a pattern would read for minutes, while nobody gets an answer.
+  const instanceId = randomUUID()
+  const values = { mail: `a@${'.'.repeat(400_000)}@` }
+  await done(monica.post('instance.started@1', { flow: 'attack-values', instanceId, values: {} }))
+  const submitted = await post('instance.submitted@1', { instanceId, version: 0, values })
+  expect(submitted).toMatchObject({ status: 409, body: { errors: [{ path: 'mail' }] } })
+  // A draft keeps an answer that no submission takes, and its PDF would take twenty seconds of everybody.
+  const many = { rows: Array.from({ length: 90_000 }, () => ({ a: 1 })) }
+  expect(await post('draft.edited@1', { instanceId, values: many })).toMatchObject({ status: 201 })
+  expect((await monica.read(`/instances/${instanceId}/pdf`)).status).toBe(409)
+  await done(monica.post('draft.edited@1', { instanceId, values: { rows: [{ a: 1 }] } }))
+  expect((await monica.read(`/instances/${instanceId}/pdf`)).status).toBe(200)
+  for (const path of ['/instances/export.csv?flow=attack-values', `/instances/${instanceId}`]) {
+    expect((await monica.read(path)).status, path).toBe(200)
+  }
+})

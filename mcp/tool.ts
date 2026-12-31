@@ -1,6 +1,6 @@
 // AG-6: what a tool is, and how its result and its refusal reach the model.
 
-import { type Api, Refusal } from './api.js'
+import { type Api, ApiRefusal, Refusal } from './api.js'
 import type { JsonObject, ToolListing, ToolResult } from './protocol.js'
 import { mistakesOf } from './schema.js'
 import { DATA_NOTE, FORM_NOTE } from './words.js'
@@ -52,10 +52,15 @@ export async function runTool(tool: Tool, values: JsonObject, api: Api): Promise
       structuredContent: { summary, ...data },
     }
   } catch (error) {
+    // The change landed and only the reading after it failed, so to repeat it would make two.
+    if (error instanceof ApiRefusal && api.wrote) return refused(WRITTEN)
     if (error instanceof Refusal) return refused(error.message)
     throw error
   }
 }
+
+const WRITTEN =
+  'The change was made, and CoForms could not say more about it now. Do not repeat the call. Read it again in a minute, with find_requests or read_form.'
 
 const ended = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`)
 

@@ -10,6 +10,17 @@ Somebody who used 0.1.0 meets a new product on the same engine. The interface is
 
 ### When you upgrade from 0.1.0
 
+- The PDF of a draft that holds an answer longer than any submission takes answers 409 and names it. Laying out such a draft held every other request of the server for up to 20 seconds (FM-4, OU-1).
+- A day that no calendar has, such as 2027-02-30, is refused in an absence, a filter and a report. It counted as 2 March, so somebody stood in two days longer than anybody had said (AS-8, VT-7).
+- The history no longer says that an agent prepared a decision when the person had answered that proposal with a return before. A decision that names it is refused, as with a proposal that never was (AG-4, A9).
+- An absence for one form does not tell a person which forms exist. A form that they have nothing to do with answers as one that does not exist, as it does for the key of an agent (I8, AS-8).
+- A choice of several that names one option twice is refused. The page never sends one, and a list with a hundred thousand of them passed every limit and held the server for seconds with each PDF (FM-1, FM-4).
+- The test cases of one check run for 5 seconds at most, and other people get their answers between two cases. A hundred cases with a rule that never ends held the server for more than half a minute (DF-1, FM-5, DX-6).
+- An assistant is told that a change landed when only the reading after it failed, and that it may have landed when the answer was lost. It read "Nothing was written. Try again in a minute" for a request that was sent, and a second try sent another one (AG-6, I1).
+- A required table with nothing but spaces in its rows is not answered, on the page and through the API (FM-4, A9).
+- An absence and a range of days begin and end on the day that people name, also where the clocks go forward at midnight, as in Chile, Cuba and the Azores. The stand-in there lost the last hour of the day before, and an absence that began on such a day showed the day before it (AS-8, VT-7).
+- A body with more than 100 objects or lists inside each other answers 400. Such an answer was stored, and then nobody could read the request, its PDF or the CSV of the form any more (I8, FM-4, AG-1).
+- A long text is refused before a pattern reads it. An email address of a few hundred thousand characters in a submission held every other request of the server for minutes (FM-4, FM-1).
 - `coforms flow validate` and `POST /api/v1/flows/{slug}/check` warn with `requester-may-approve` when the only people who approve a request are the requester or somebody that the requester chooses. It is a warning, and the form can be published as before (#316, DF-1, AS-1).
 - An assistant reads what is so before it asks you. `try_form` names each answer that a submission would refuse and shows where a return leads, `read_form` says when a field is required or hidden and which columns a table has, `check_form` says why a test case was refused, `save_form_draft` runs the test cases and says how to keep them, and `submit_request` gives the page for a file or a signature that only a person can add. A test case in `POST /api/v1/flows/{slug}/check` and in `coforms flow test --json` has the `refusal` that came (#316, AG-6, DX-6).
 - A dry run says what a submit of the same answers would refuse, by field, and still shows the route: `refused` in the answer of `POST /api/v1/flows/{slug}/dry-run`, and a line for each in `coforms flow dry-run` (#316, DR-1, FM-4, I7).

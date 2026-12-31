@@ -1113,6 +1113,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '409':
+          description: >-
+            A draft holds an answer that is too long for a submission, and
+            `error` names it (FM-4)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
         '422':
           description: >-
             A rule of the step gives no answer, so there is no form to print
@@ -7620,7 +7628,7 @@ components:
           additionalProperties: true
         cases:
           type: object
-          description: Its test cases, as a case file holds them (`schemas/cases/v1.json`), at most 100.
+          description: Its test cases, as a case file holds them (`schemas/cases/v1.json`), at most 100. They run for 5 seconds at most, and a problem at `/cases` says how many did not run.
           additionalProperties: true
     FlowCheck:
       type: object

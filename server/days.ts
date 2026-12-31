@@ -54,7 +54,10 @@ export function startOfDay(day: number, zone: string): number {
   const midnight = day * DAY_MS
   // Two steps, because the first may land on the other side of a clock change.
   const first = midnight - (wallClock(midnight, zone) - midnight)
-  return midnight - (wallClock(first, zone) - first)
+  const second = midnight - (wallClock(first, zone) - first)
+  // Where the clocks go forward at midnight, as in Chile, the day has no midnight
+  // and the second step ends in the day before. The day starts at the change.
+  return dayOf(second, zone) === day ? second : first
 }
 
 /** The day that a text names: `2027-02-01`, `today`, `today+7` or `today-30`. */
@@ -66,7 +69,9 @@ export function readDay(text: string, now: number, zone: string): number | undef
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return undefined
   const at = Date.parse(`${text}T00:00:00Z`)
-  return Number.isNaN(at) ? undefined : at / DAY_MS
+  // The 30th of February is read as a day of March, which nobody named.
+  if (Number.isNaN(at) || new Date(at).toISOString().slice(0, 10) !== text) return undefined
+  return at / DAY_MS
 }
 
 /** The day that a time falls on in a zone, as `2027-02-01`. */

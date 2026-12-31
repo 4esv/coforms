@@ -25,7 +25,10 @@ export type FieldError = {
  * control. The function is pure and deterministic (I6).
  */
 export function validateField(field: Field, value: unknown): FieldError | undefined {
-  const message = check(field.control, field.options, value) ?? tooLong(field.control, value)
+  // The length of a text comes first: a pattern reads a long one again and again (FM-4).
+  const long = typeof value === 'string' ? tooLong(field.control, value) : undefined
+  const message =
+    long ?? check(field.control, field.options, value) ?? tooLong(field.control, value)
   return message === undefined ? undefined : { path: field.key, message }
 }
 
@@ -54,6 +57,16 @@ function tooLong(control: ControlType, value: unknown): string | undefined {
   if (length <= limit) return undefined
   const [has, may] = [length, limit].map((count) => count.toLocaleString('en-US'))
   return `is too long: ${has} characters, and the limit is ${may}`
+}
+
+/**
+ * Whether a value passes the longest one that a submission may hold. A draft may
+ * hold it, as it holds any answer that is not finished, and nobody prints it.
+ */
+export function isOverLimit({ control }: Pick<Field, 'control'>, value: unknown): boolean {
+  if (value === undefined || value === null) return false
+  if (typeof value === 'string') return tooLong(control, value) !== undefined
+  return JSON.stringify(value).length > LONGEST.rows
 }
 
 /** The date form that a `date` control accepts (FM-1): ISO 8601, day precision. */
@@ -86,7 +99,9 @@ function check(
     case 'radio':
       return isOption(options, value) ? undefined : 'must be one of the field options'
     case 'multi-select':
-      return isOptionList(options, value) ? undefined : 'must be a list of the field options'
+      if (!isOptionList(options, value)) return 'must be a list of the field options'
+      // The page cannot choose one twice, and thousands of them pass every limit of length.
+      return new Set(value).size === value.length ? undefined : 'names an option twice'
     case 'checkbox':
       return typeof value === 'boolean' ? undefined : 'must be true or false'
     case 'yes-no':
@@ -127,7 +142,7 @@ export function isAnswered(control: ControlType, value: unknown): boolean {
     return !Array.isArray(value) || value.length > 0
   }
   return value.some((row) =>
-    isRecord(row) ? Object.values(row).some((cell) => cell !== null && cell !== '') : !isBlank(row)
+    isRecord(row) ? Object.values(row).some((cell) => !isBlank(cell)) : !isBlank(row)
   )
 }
 
@@ -152,7 +167,10 @@ function isOption(options: readonly string[] | undefined, value: unknown): boole
 }
 
 /** Whether the value is a list of the field's options (FM-1). */
-function isOptionList(options: readonly string[] | undefined, value: unknown): boolean {
+function isOptionList(
+  options: readonly string[] | undefined,
+  value: unknown
+): value is readonly string[] {
   return Array.isArray(value) && value.every((entry) => isOption(options, entry))
 }
 

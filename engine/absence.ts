@@ -132,6 +132,8 @@ export type AbsenceContext = {
   readonly longestDays: number
   /** Whether the directory holds a person who can sign in (ID-5). */
   readonly knows: (person: ActorId) => boolean
+  /** Whether the actor has anything to do with a form; absent knows every form. */
+  readonly knowsFlow?: (slug: string) => boolean
 }
 
 export type AbsenceResult =
@@ -295,10 +297,15 @@ function wrongDraft(
   if (flows.includes(ALL_FLOWS) && flows.length > 1) {
     return refused(400, 'an absence names every form or some of them, not both')
   }
+  // A form that the actor has nothing to do with answers as one that does not exist (I8).
+  const held = absencesOf(context.log).find((absence) => absence.id === id)?.flows ?? []
   const unknown = flows.find(
-    (flow) => flow !== ALL_FLOWS && publishedFlow(context.log, flow) === undefined
+    (flow) =>
+      flow !== ALL_FLOWS &&
+      !held.includes(flow) &&
+      (publishedFlow(context.log, flow) === undefined || context.knowsFlow?.(flow) === false)
   )
-  if (unknown !== undefined) return refused(400, `there is no published form ${unknown}`)
+  if (unknown !== undefined) return refused(400, `you have no published form ${unknown}`)
   if ((note?.length ?? 0) > MAX_NOTE)
     return refused(400, `a note has at most ${MAX_NOTE} characters`)
   if (reason.length > MAX_REASON) {

@@ -9,7 +9,7 @@
 
 import type { Hono } from 'hono'
 import type { Pool } from 'pg'
-import { coversFlow } from '../engine/agents.js'
+import { coversFlow, narrowGrants } from '../engine/agents.js'
 import { authorize } from '../engine/authorize.js'
 import type { BoardInstance } from '../engine/board.js'
 import type { FlowDefinition, JsonValue } from '../engine/definition.js'
@@ -30,6 +30,7 @@ import { ACTED } from '../engine/visibility.js'
 import { partNames } from '../engine/wording.js'
 import {
   boardVersionKey,
+  listFlowSummaries,
   numberMissedStarts,
   type Principal,
   readBoardVersions,
@@ -498,6 +499,21 @@ export async function requestId(pool: Pool, principal: Principal, text: string):
     (entry.submitted && authorize(reader.grants, 'task.reassign', `flow:${entry.flow}`)) ||
     authorize(reader.grants, 'org.grants', 'org')
   return known ? entry.id : text
+}
+
+/**
+ * Whether a person has anything to do with a form that exists: a grant is on it,
+ * or they read a request of it. Whoever names another one hears what they hear of
+ * a form that does not exist (I8).
+ */
+export async function formsKnownTo(pool: Pool, reader: Reader): Promise<(slug: string) => boolean> {
+  const [requests, forms] = await Promise.all([readRequests(pool), listFlowSummaries(pool)])
+  return (slug) =>
+    forms.some((form) => form.slug === slug) &&
+    (narrowGrants(reader.grants, { flows: [slug] }).length > 0 ||
+      [...requests.all()].some(
+        (entry) => entry.flow === slug && requests.mayRead(reader, entry.id)
+      ))
 }
 
 /** The numbers of some requests, by id. */

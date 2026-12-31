@@ -150,6 +150,34 @@ test('#316 a refusal of the API reaches the model as a sentence without what is 
   expect(await said(502, undefined)).toContain('could not answer')
 })
 
+test('#316 I1 a tool never says that nothing was written when the change landed or may have', async () => {
+  const said = async (answers: Readonly<Record<string, number>>): Promise<string> => {
+    const api = new Api(
+      ground(async (method, path) => ({
+        status: answers[`${method} ${path}`] ?? 200,
+        body: { payload: { instanceId: 'i-1' } },
+      }))
+    )
+    const run = tool(async () => {
+      await api.change('one', 'instance.submitted@1', { instanceId: 'i-1' })
+      await api.get('/api/v1/instances/i-1')
+      return { say: 'Sent.', data: {} }
+    })
+    return (await runTool(run, {}, api)).content[0].text
+  }
+  expect(await said({})).toBe('Sent.')
+  // The request is sent, and the page of it did not come: an assistant that repeats sends two.
+  for (const status of [403, 429, 500, 502]) {
+    const text = await said({ 'GET /api/v1/instances/i-1': status })
+    expect(text, String(status)).toContain('The change was made')
+    expect(text, String(status)).not.toContain('Nothing was written')
+  }
+  const lost = await said({ 'POST /api/v1/operations': 502 })
+  expect(lost).toContain('It may have been written or not')
+  expect(lost).not.toContain('Nothing was written')
+  expect(await said({ 'POST /api/v1/operations': 409 })).not.toContain('was made')
+})
+
 test('#316 a fault of a tool is not told to the model as a result', async () => {
   const broken = tool(async () => {
     throw new TypeError('x is undefined')

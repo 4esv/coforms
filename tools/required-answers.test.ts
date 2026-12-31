@@ -75,6 +75,7 @@ const VALUES: readonly (readonly [string, JsonValue, string | undefined])[] = [
   ['topics', [], 'is required'],
   ['items', [], 'is required'],
   ['items', [{ name: '', quantity: null }], 'is required'],
+  ['items', [{ name: '  ' }, { name: '\n', quantity: null }], 'is required'],
   ['items', [{ name: '', quantity: 0 }], undefined],
   ['purpose', '  \n', 'is required'],
   ['count', 0, undefined],

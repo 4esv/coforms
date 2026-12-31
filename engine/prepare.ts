@@ -244,7 +244,8 @@ export function preparedUse(
   },
   context: { readonly definition: FlowDefinition; readonly log: Log }
 ): PreparedUse | undefined {
-  const found = ownEvents(instance, context.log).find(
+  const events = ownEvents(instance, context.log)
+  const at = events.findIndex(
     (event) =>
       event.type === TASK_PREPARED &&
       event.operationId === id &&
@@ -253,7 +254,12 @@ export function preparedUse(
       event.payload.part === decided.part &&
       event.payload.step === instance.currentStep
   )
-  if (found === undefined) return undefined
+  const found = events[at]
+  // A newer one of the agent takes nothing from the person who has this one in front
+  // of them, but one that was answered before is no preparation of this decision.
+  if (found === undefined || events.slice(at + 1).some((event) => ends(event, found))) {
+    return undefined
+  }
   const {
     outcome,
     comment = '',
@@ -391,25 +397,14 @@ function openPreparations(instance: Instance, log: Log): readonly Event[] {
   const step = instance.currentStep
   let open: readonly Event[] = []
   for (const event of ownEvents(instance, log)) {
-    const { type, payload, actor } = event
+    const { type, payload } = event
     if (type === TASK_PREPARED && payload.step === step) {
       const same = (one: Event) => one.via === event.via && one.payload.part === payload.part
       open = [...open.filter((one) => !same(one)), event]
     } else if (type === PREPARED_DISMISSED) {
       open = open.filter((one) => one.operationId !== payload.prepared)
-    } else if (type === 'step.completed@1' && payload.step === step) {
-      open = []
-    } else if (
-      (type === 'step.decided@1' && payload.step === step) ||
-      (type === 'step.sent-back@1' && payload.from === step)
-    ) {
-      const { standsFor, part } = payload
-      const approved = Array.isArray(payload.approvedParts) ? payload.approvedParts : []
-      open = open.filter(
-        (one) =>
-          !approved.includes(one.payload.part) &&
-          (one.payload.part !== part || (one.actor !== actor && one.actor !== standsFor))
-      )
+    } else {
+      open = open.filter((one) => !ends(event, one))
     }
   }
   const round = currentRound(instance)
@@ -423,6 +418,24 @@ function openPreparations(instance: Instance, log: Log): readonly Event[] {
       )
     )
   })
+}
+
+/** Whether an event answers a preparation: its step or its part closed, or its person decided there. */
+function ends({ type, payload, actor }: Event, one: Event): boolean {
+  const { step, part } = one.payload
+  if (type === 'step.completed@1') return payload.step === step
+  const decidedOn =
+    type === 'step.decided@1'
+      ? payload.step
+      : type === 'step.sent-back@1'
+        ? payload.from
+        : undefined
+  if (decidedOn !== step) return false
+  const approved = Array.isArray(payload.approvedParts) ? payload.approvedParts : []
+  return (
+    approved.includes(part) ||
+    (payload.part === part && (one.actor === actor || one.actor === payload.standsFor))
+  )
 }
 
 function ownEvents(instance: Instance, log: Log): readonly Event[] {
