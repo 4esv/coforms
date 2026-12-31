@@ -107,6 +107,21 @@ export function rangeWords(value: string, locale?: string): string | undefined {
   return range[1] === range[2] ? day(range[1]) : `${day(range[1])} – ${day(range[2])}`
 }
 
+/** What narrows a list, in words: "“workstations” · Status: Open, Rejected". A phone has no room for the chips. */
+export function narrowedWords(text: string, filters: readonly ChoiceFilter[]): string {
+  const said = filters.flatMap((filter) => {
+    if (filter.shown === false || filter.value === '') return []
+    const words = (filter.many === true ? listOf(filter.value) : [filter.value]).map(
+      (value) =>
+        filter.options.find((option) => option.value === value)?.label ??
+        rangeWords(value) ??
+        `${value} (removed)`
+    )
+    return [`${filter.label}: ${words.join(', ')}`]
+  })
+  return [...(text === '' ? [] : [`“${text}”`]), ...said].join(' · ')
+}
+
 /** One filter: a chip that says its value, or a field with its label in a sheet. */
 function FilterControl(props: {
   readonly filter: ChoiceFilter
@@ -270,6 +285,7 @@ export function FilterBar(props: {
     const inSheet = props.lead !== undefined
     const all = set + (inSheet && props.search.value !== '' ? 1 : 0)
     const label = all === 0 ? 'Filters' : `Filters (${all})`
+    const words = narrowedWords(inSheet ? props.search.value : '', possible)
     return (
       <search ref={bar} className={css.phone}>
         <div className={css.bar}>
@@ -299,6 +315,12 @@ export function FilterBar(props: {
           )}
           {props.phoneEnd}
         </div>
+        {words === '' ? null : (
+          <p className={css.narrowed} data-narrowed="">
+            <span>{words}</span>
+            <Button label="Clear" size="sm" variant="ghost" onClick={props.onClear} />
+          </p>
+        )}
         <ActionDialog
           open={open}
           title="Filters"

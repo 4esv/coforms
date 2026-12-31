@@ -36,6 +36,16 @@
   color: var(--color-text-primary);
 }
 
+/* Folded, what it proposes and what the reader can do with it share a line. */
+.prepared[data-folded] {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.prepared[data-folded] > :not(.proposes, .acts) {
+  grid-column: 1 / -1;
+}
+
 .outdated {
   color: var(--color-text-warning);
 }

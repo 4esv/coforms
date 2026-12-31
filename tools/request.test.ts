@@ -7,6 +7,7 @@ import { type FlowDefinition, parse, serialize } from '../engine/definition.js'
 import { classifyChange } from '../engine/edit.js'
 import type { Event } from '../engine/operation.js'
 import {
+  amountOf,
   emailAnswers,
   requestNumber,
   requestNumbers,
@@ -226,4 +227,38 @@ test('SE-2 DF-4 the answers of an email are a part of the definition that a push
   expect(classifyChange(parse(document()), definition)).toMatchObject([
     { class: 'structural', path: '/emailFields', after: ['days'] },
   ])
+})
+
+test('FM-1 VT-1 VT-7 the amount of a request is the largest one that its reader has', () => {
+  const money = (key: string, currency?: string) => ({
+    key,
+    control: 'money',
+    ...(currency === undefined ? {} : { currency }),
+  })
+  const definition = parse(
+    JSON.stringify({
+      schemaVersion: 2,
+      steps: [
+        {
+          key: 'request',
+          targets: [{ starter: 'starter' }],
+          fields: [
+            money('fare', 'USD'),
+            money('total', 'USD'),
+            { key: 'miles', control: 'number' },
+          ],
+        },
+        { key: 'review', targets: [{ user: 'okafor' }], fields: [money('granted')] },
+      ],
+    })
+  )
+  // A total is never less than its parts, and a number that is no amount does not count.
+  expect(amountOf(definition, { fare: 165, total: 539, miles: 9000 })).toEqual({
+    value: 539,
+    currency: 'USD',
+  })
+  expect(amountOf(definition, { granted: 40 })).toEqual({ value: 40 })
+  // Nothing to say: no answer, none that the reader may see, or an amount of nothing.
+  expect(amountOf(definition, { miles: 9000 })).toBeUndefined()
+  expect(amountOf(definition, { total: 0, fare: null })).toBeUndefined()
 })

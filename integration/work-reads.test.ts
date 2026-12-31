@@ -44,7 +44,14 @@ test('VT-1 AC-4 the inbox answers rows with what the person may do, and counts e
     expect(row.allowedOutcomes, row.number).toEqual(view.allowedOutcomes)
     expect(row.stepLabel).toBe(view.stepLabel)
     expect(row.outcomeLabels).toEqual(view.outcomeLabels)
+    // What it is worth is one number in the list and on the request (FM-1).
+    const amounts = view.fields.flatMap(({ key, control }) => {
+      const value = view.values[key]
+      return control === 'money' && typeof value === 'number' ? [value] : []
+    })
+    expect(row.amount?.value ?? 0, row.number).toBe(Math.max(0, ...amounts))
   }
+  expect(assigned.items.some((row) => row.amount?.currency === 'USD')).toBe(true)
   // The old tabs count the same work.
   const mine = await james.get<readonly unknown[]>('/inbox?tab=my')
   const free = await james.get<readonly unknown[]>('/inbox?tab=available')

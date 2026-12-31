@@ -28,9 +28,10 @@ import { ActionDialog, SideSheet } from '../../ui/dialogs.js'
 import { PersonField } from '../../ui/fields.js'
 import { InsetFrame } from '../../ui/inset.js'
 import { usePhone } from '../../ui/table.js'
-import { placeOf, stepOf } from './columns.js'
+import { stepOf } from './columns.js'
 import { type ActKind, askOf, doneWord, type Plan, planOf, planWords, resultWords } from './plan.js'
 import css from './requests.module.css'
+import { Subjects } from './Subjects.js'
 
 interface Refused {
   readonly row: RequestRow
@@ -325,33 +326,6 @@ const LEFT = {
   'two-parts': 'You are in two parts of it. Open it and decide on each.',
   'no-right': 'You may not change it.',
 } as const
-
-/** Which requests an action is about, when they are few enough to read. */
-function Subjects({ rows }: { readonly rows: readonly RequestRow[] }): ReactNode {
-  const phone = usePhone()
-  if (rows.length === 0) return null
-  const shown = rows.slice(0, rows.length > 6 ? 5 : 6)
-  return (
-    <ul className={css.about}>
-      {shown.map((row) => (
-        <li key={row.id}>
-          {phone ? null : <span className="tnum">{row.number}</span>}
-          <span className="truncate" title={row.subject}>
-            {row.subject}
-          </span>
-          {row.currentStep === undefined ? null : (
-            <span className={css.quiet}>
-              {phone ? `${row.number} · ${placeOf(row)}` : placeOf(row)}
-            </span>
-          )}
-        </li>
-      ))}
-      {rows.length > shown.length ? (
-        <li className={css.quiet}>{`and ${rows.length - shown.length} more`}</li>
-      ) : null}
-    </ul>
-  )
-}
 
 function RefusedTable({ refused }: { readonly refused: readonly Refused[] }): ReactNode {
   return (

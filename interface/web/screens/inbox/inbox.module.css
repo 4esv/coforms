@@ -213,7 +213,8 @@
   color: var(--color-text-secondary);
 }
 
-/* For whom the reader has the request, while that person is away. */
+/* What the request is worth, and for whom the reader has it while that person is away. */
+.amount,
 .inPlace {
   color: var(--color-text-primary);
   font-weight: var(--font-weight-medium);

@@ -3,7 +3,8 @@
 import { groupOf } from '../../../app/format.js'
 import type { InstanceView, TimelineEntry } from '../../../client/client.js'
 import type { RequestRow } from '../../data/requests.js'
-import { isMine } from '../../lib/away.js'
+import { forWhom, isMine } from '../../lib/away.js'
+import { count } from '../../lib/words.js'
 
 const ENDS = new Set(['instance.submitted@1', 'step.completed@1', 'step.decided@1'])
 
@@ -62,3 +63,7 @@ export function turnWords(
   const shown = names.slice(0, 2)
   return rest > 0 ? `${shown.join(', ')} +${rest}` : shown.join(' and ')
 }
+
+/** "you for Ann Lee, or 1 other person": a turn that the reader has in the place of somebody who is away (AS-8). */
+export const inPlaceWords = (person: string, others: number): string =>
+  `you${forWhom(person)}${others === 0 ? '' : `, or ${count(others, 'other person', 'other people')}`}`

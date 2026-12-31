@@ -36,6 +36,7 @@ import type { Decided } from '../request/decided.js'
 import { RequestView } from '../request/RequestView.js'
 import { InboxList, InboxSkeleton } from './InboxList.js'
 import css from './inbox.module.css'
+import { severalOf } from './several.js'
 import { useSteadyRows } from './useSteadyRows.js'
 
 const UNREAD = { unread: true, kind: '' }
@@ -53,6 +54,7 @@ export default function InboxPage(_: ScreenProps): ReactNode {
   const header = (
     <PageHeader
       title="Inbox"
+      acts={severalOf(tab, inbox.data?.total)}
       tabs={
         <ViewTabs
           label="Parts of the inbox"

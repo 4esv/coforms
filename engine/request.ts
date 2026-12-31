@@ -51,6 +51,27 @@ export function titleKeys(template: string): readonly string[] {
   return [...template.matchAll(PLACEHOLDER)].map((match) => match[1]?.trim() ?? '')
 }
 
+/** What a request is worth: a number, and the currency when the form names one (ADR 0033). */
+export type RequestAmount = { readonly value: number; readonly currency?: string }
+
+/**
+ * The amount that a decision on a request is about, from the answers that the
+ * reader may see (I8): the largest one, because a total is never less than its
+ * parts. Absent when there is none.
+ */
+export function amountOf(
+  definition: FlowDefinition,
+  shown: Readonly<Record<string, JsonValue>>
+): RequestAmount | undefined {
+  let most: RequestAmount | undefined
+  for (const { key, control, currency } of definition.steps.flatMap(fieldsOf)) {
+    const value = shown[key]
+    if (control !== 'money' || typeof value !== 'number' || value <= (most?.value ?? 0)) continue
+    most = { value, ...(currency === undefined ? {} : { currency }) }
+  }
+  return most
+}
+
 /** What the subject of one request needs. */
 export type SubjectSource = {
   /** The request with its answers, and the live targets that name the reader now (AS-4). */

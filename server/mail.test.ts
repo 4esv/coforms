@@ -130,8 +130,29 @@ test('SE-2 the subject names the need, then the request, and a long one leaves r
   const dueAt = Date.UTC(2026, 11, 22, 22)
   expect(subject(ESCALATION_EMAIL, {}, { ...FACTS, dueAt })).toBe(`Overdue: ${name}, due Dec 22`)
   const long = subject(REMINDER_EMAIL, {}, { ...FACTS, subject: 'x'.repeat(160), dueAt })
-  expect(long).toMatch(/^Reminder: REQ-1323 x+…, due Dec 22$/)
+  expect(long).toMatch(/^Reminder: REQ-1323 x+…, was due Dec 22$/)
   expect(long.length).toBeLessThan(110)
+})
+
+test('SE-2 SE-3 an email about late work says that it is late, in the subject and in the first line', () => {
+  const outcomes = ['approve', 'reject']
+  const late = { ...FACTS, outcomes, step: 'Manager approval', dueAt: Date.UTC(2026, 11, 22, 22) }
+  const reminder = mailOf(REMINDER_EMAIL, { facts: late })
+  expect(reminder.subject).toBe('Reminder: REQ-1323 Records Specialist, was due Dec 22')
+  expect(reminder.text).toContain(
+    'This request still waits for your approval (Manager approval). It is overdue since Dec 22.'
+  )
+  const asked = mailOf(REMINDER_EMAIL, { facts: { ...late, actor: 'Steven Cho' } })
+  expect(asked.text).toContain(
+    'Steven Cho reminds you that this request waits for your approval (Manager approval). It is overdue since Dec 22.'
+  )
+  // A task that goes to somebody else after its day comes late too.
+  const given = mailOf(ASSIGNMENT_EMAIL, { eventType: 'task.reassigned@1', facts: late })
+  expect(given.subject).toMatch(/, was due Dec 22$/)
+  // Before the day nothing is late.
+  const soon = mailOf(REMINDER_EMAIL, { facts: { ...late, dueAt: Date.UTC(2027, 0, 2, 22) } })
+  expect(soon.subject).toMatch(/, due Jan 2$/)
+  expect(soon.text).not.toContain('overdue')
 })
 
 test('SE-2 a time is in the zone of the organization and names it', () => {

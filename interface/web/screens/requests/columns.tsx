@@ -10,7 +10,7 @@ import { to } from '../../lib/addresses.js'
 import { awayWords, forPerson } from '../../lib/away.js'
 import { partsSentence, placeWords } from '../../lib/parts.js'
 import { useSession } from '../../lib/session.js'
-import { commentWords, duration, exactTime, humanize, statusOf } from '../../lib/words.js'
+import { amount, commentWords, duration, exactTime, humanize, statusOf } from '../../lib/words.js'
 import { answerWords } from '../../ui/answers.js'
 import { CommentIcon } from '../../ui/icons.js'
 import { Due, None, StatusText, useNow, When } from '../../ui/status.js'
@@ -233,6 +233,20 @@ const COLUMNS: readonly RequestColumn[] = [
         : undefined,
   },
   {
+    key: 'amount',
+    label: 'Amount',
+    width: pixel(112),
+    align: 'end',
+    leaves: 2,
+    cell: (row) =>
+      row.amount === undefined ? (
+        <None label="No amount" />
+      ) : (
+        <span className="tnum">{amount(row.amount.value, row.amount.currency)}</span>
+      ),
+    text: (row) => row.amount?.value,
+  },
+  {
     key: 'due',
     label: 'Due',
     width: pixel(140),
@@ -319,7 +333,7 @@ function Requester({ row }: { readonly row: RequestRow }): ReactNode {
  */
 const AT_FIRST: Readonly<Record<ViewKey, readonly string[]>> = {
   all: ['form', 'status', 'assignee', 'due', 'requester'],
-  assigned: ['form', 'status', 'due', 'requester', 'waiting'],
+  assigned: ['form', 'status', 'amount', 'due', 'requester', 'waiting'],
   mine: ['form', 'status', 'assignee', 'due'],
   overdue: ['form', 'status', 'assignee', 'due', 'requester'],
   'no-assignee': ['form', 'status', 'due', 'requester', 'waiting'],
@@ -412,14 +426,17 @@ export function columnsOf(options: {
 }): readonly RequestColumn[] {
   const { view, form, fields, saved = [] } = options
   const first = new Set(AT_FIRST[options.closed === true ? 'completed' : view])
-  const amount = fields.find((field) => field.control === 'money')
-  const base = COLUMNS.filter((column) => form === '' || column.key !== 'form').map((column) =>
+  const money = fields.find((field) => field.control === 'money')
+  // A form names itself in the filter, and its own amounts are columns of their own.
+  const base = COLUMNS.filter(
+    ({ key }) => (form === '' || key !== 'form') && (money === undefined || key !== 'amount')
+  ).map((column) =>
     column.locked === true ? column : { ...column, hidden: !first.has(column.key) }
   )
   const at = base.findIndex((column) => column.key === 'due')
   const all = [
     ...base.slice(0, at),
-    ...fields.map((field) => answerColumn(field, field.key === amount?.key)),
+    ...fields.map((field) => answerColumn(field, field.key === money?.key)),
     ...base.slice(at),
   ]
   if (saved.length === 0) return all

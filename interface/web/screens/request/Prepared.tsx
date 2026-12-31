@@ -69,7 +69,7 @@ function Prepared(props: Shared & { readonly prepared: PreparedDecision }): Reac
   const { nameOf } = usePeople()
   const phone = usePhone()
   const used = decision.used === prepared.id
-  // On a phone the request keeps its room until the reader asks for the reasons.
+  // On a phone the card took the room of the request that it is about, so the words and the reasons fold.
   const [open, setOpen] = useState(!phone)
   const [problem, setProblem] = useState<Problem | undefined>(undefined)
   const mine = prepared.forPerson === me.id
@@ -109,6 +109,7 @@ function Prepared(props: Shared & { readonly prepared: PreparedDecision }): Reac
       aria-label={`Prepared by ${agent.name}`}
       data-prepared={prepared.id}
       data-outdated={outdated ? '' : undefined}
+      data-folded={open ? undefined : ''}
     >
       {head}
       {outdated ? (
@@ -119,9 +120,9 @@ function Prepared(props: Shared & { readonly prepared: PreparedDecision }): Reac
       <p className={css.proposes}>
         {'Proposes '}
         <strong data-prepared-outcome={prepared.outcome}>{outcome}</strong>
-        {prepared.comment === undefined ? '' : ', with the comment:'}
+        {prepared.comment === undefined ? '' : open ? ', with the comment:' : ', with a comment'}
       </p>
-      {prepared.comment === undefined ? null : (
+      {prepared.comment === undefined || !open ? null : (
         <blockquote className={css.words}>{prepared.comment}</blockquote>
       )}
       {open ? (
@@ -166,19 +167,27 @@ function Prepared(props: Shared & { readonly prepared: PreparedDecision }): Reac
         </p>
       )}
       <div className={css.acts}>
-        {open ? null : (
-          <Button label="Show reasons" size="sm" variant="ghost" onClick={() => setOpen(true)} />
-        )}
+        {phone ? (
+          <Button
+            label={open ? 'Hide' : 'Show'}
+            size="sm"
+            variant="ghost"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          />
+        ) : null}
         {mine ? (
           <>
-            <Button
-              label="Set aside"
-              size="sm"
-              variant="ghost"
-              isDisabled={props.acting}
-              data-set-aside=""
-              onClick={() => void decision.setAside(prepared.id).then(setProblem)}
-            />
+            {open ? (
+              <Button
+                label="Set aside"
+                size="sm"
+                variant="ghost"
+                isDisabled={props.acting}
+                data-set-aside=""
+                onClick={() => void decision.setAside(prepared.id).then(setProblem)}
+              />
+            ) : null}
             <Button
               label={outdated ? 'Use anyway' : 'Use this'}
               size="sm"

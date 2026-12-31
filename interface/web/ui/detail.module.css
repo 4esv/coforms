@@ -71,10 +71,11 @@
 }
 
 @container (width < 560px) {
+  /* The step and for whom the reader decides: beside each other, or on two lines and never cut. */
   .barNote {
-    flex-direction: row;
+    flex-flow: row wrap;
     justify-content: space-between;
-    gap: var(--spacing-3);
+    gap: 0 var(--spacing-3);
   }
 
   .barRow {

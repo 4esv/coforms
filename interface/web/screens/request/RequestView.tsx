@@ -20,13 +20,7 @@ import {
   type TimelineEntry,
 } from '../../../client/client.js'
 import { leaveInbox, returnToInbox, useQueue } from '../../data/inbox.js'
-import {
-  type Answer,
-  answersOf,
-  type RequestReads,
-  useEvents,
-  useRequest,
-} from '../../data/request.js'
+import { answersOf, type RequestReads, useEvents, useRequest } from '../../data/request.js'
 import type { RequestRow } from '../../data/requests.js'
 import { to } from '../../lib/addresses.js'
 import { awayWords, forWhom } from '../../lib/away.js'
@@ -49,7 +43,7 @@ import { EmptyState, ErrorState, facts, PageHeader, TextSkeleton } from '../../u
 import { Due, Person, StatusBadge, useNow, When } from '../../ui/status.js'
 import { usePhone } from '../../ui/table.js'
 import { Activity } from './Activity.js'
-import { actsOf, isTurnOf, turnOf, turnWords } from './acts.js'
+import { actsOf, inPlaceWords, isTurnOf, turnOf, turnWords } from './acts.js'
 import { Banners } from './Banners.js'
 import { Comments } from './Comments.js'
 import { Decide } from './Decide.js'
@@ -509,7 +503,6 @@ function Loaded(
                   row={row}
                   phone={phone}
                   said={page && done === undefined && overtaken === undefined && news === undefined}
-                  worth={worthOf(answers)}
                 />
               }
               {...(narrow ? { tabs } : {})}
@@ -690,10 +683,8 @@ function Facts(props: {
   readonly phone: boolean
   /** The line at the top of the page says whose turn it is. */
   readonly said: boolean
-  /** What the request is worth, in words. */
-  readonly worth: string | undefined
 }): ReactNode {
-  const { view, row, phone, worth } = props
+  const { view, row, phone } = props
   const { nameOf } = usePeople()
   const now = useNow()
   const step = view.status.currentStep
@@ -713,9 +704,10 @@ function Facts(props: {
         <Skeleton width={320} height={14} />
       ) : (
         <>
-          {worth === undefined ? null : (
+          {/* The number that the inbox and the list say too. */}
+          {row.amount === undefined ? null : (
             <span className={`tnum ${css.worth}`} data-worth="">
-              {worth}
+              {amount(row.amount.value, row.amount.currency)}
             </span>
           )}
           {/* A phone keeps the facts that decide; the rest stands under Approvals. */}
@@ -736,7 +728,7 @@ function Facts(props: {
       {!open || said || turn.ids.length === 0 ? null : (
         <span data-turn={mine ? 'you' : undefined} className={mine ? css.yourTurn : undefined}>
           {tracker?.parts === undefined
-            ? `Assigned to ${turnWords(turn.ids, me.id, (who) => nameOf(who, turn.names), turn.more)}${view.standsFor === undefined && away !== undefined ? `, ${awayWords(away, now)}` : ''}`
+            ? `Assigned to ${mine && view.standsFor !== undefined ? inPlaceWords(nameOf(view.standsFor, turn.names), turn.ids.length - 1 + turn.more) : turnWords(turn.ids, me.id, (who) => nameOf(who, turn.names), turn.more)}${view.standsFor === undefined && away !== undefined ? `, ${awayWords(away, now)}` : ''}`
             : partsSentence(tracker.parts)}
         </span>
       )}
@@ -747,16 +739,6 @@ function Facts(props: {
       ) : null}
     </p>
   )
-}
-
-/** The amount that a decision is about: the largest one, because a total is never less than its parts. */
-function worthOf(answers: readonly Answer[]): string | undefined {
-  let worth: { readonly value: number; readonly currency: string | undefined } | undefined
-  for (const { control, value, currency } of answers) {
-    if (control !== 'money' || typeof value !== 'number' || value <= (worth?.value ?? 0)) continue
-    worth = { value, currency }
-  }
-  return worth === undefined ? undefined : amount(worth.value, worth.currency)
 }
 
 function Loading(): ReactNode {
