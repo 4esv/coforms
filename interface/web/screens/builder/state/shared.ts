@@ -29,6 +29,9 @@ import { fieldsInSection } from './sections.js'
 
 export type Access = 'hidden' | 'read' | 'edit'
 
+/** What makes a new key unlike any that another person makes at the same time (DF-3). */
+export const token = (): string => crypto.randomUUID().replaceAll('-', '').slice(0, 6)
+
 /** The step where a field is asked: the first one that has it. */
 export function homeOf(model: BuilderModel, key: string): BuilderStep | undefined {
   return model.steps.find((step) => fieldOf(step, key) !== undefined)
