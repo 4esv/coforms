@@ -211,11 +211,19 @@ export async function openBuilder(options: StoreOptions): Promise<BuilderStore> 
   let mode: Mode = 'offline'
   let changesTimer: ReturnType<typeof setTimeout> | undefined
   let saving = false
+  // The person whose save the draft is, until the log has it (ADR 0022).
+  let savedBy: string | undefined
 
   const sync = createSync(serverDraft(draft), {
-    read: async () => serverDraft(await readDraft(slug)),
+    read: async () => {
+      const read = await readDraft(slug)
+      savedBy = read.savedBy
+      return serverDraft(read)
+    },
     write: async (input) => {
       const answer = serverDraft(await writeDraft(input, slug))
+      // What another person had saved went on the log before this save.
+      savedBy = undefined
       savedAt = Date.now()
       return answer
     },
@@ -453,6 +461,7 @@ export async function openBuilder(options: StoreOptions): Promise<BuilderStore> 
   }
 
   async function authorOf(): Promise<string> {
+    if (savedBy !== undefined && nameOf(savedBy) !== 'You') return nameOf(savedBy)
     const events = await readLog(undefined, 20, undefined, slug).catch(() => [])
     const last = events.findLast(
       (event) => event.type === 'config.definition.changed@1' && event.actor !== me
