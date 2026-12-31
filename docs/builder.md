@@ -17,9 +17,9 @@ The builder has five tabs. Everyone who works on the form sees the same draft.
   <img src="assets/fields-light.webp" alt="The Fields tab of the builder: the steps and the fields on the left, the form of the chosen step in the middle, and the settings of the step on the right." width="1440" height="900">
 </picture>
 
-The steps and their fields stand on the left, the form of the chosen step in the middle, as people see it, and the settings of what you select on the right. Add one of the seventeen kinds of field from the list, or press `a`. Move a field by dragging it, or with Alt and the arrow keys. A field has a label, a line of help, and settings for its kind, such as options, a currency or a default value.
+The steps and their fields stand on the left, the form of the chosen step in the middle, as people see it, and the settings of what you select on the right. Add one of the seventeen kinds of field from the list, or press `a`. Move a field by dragging it, or with Alt and the arrow keys. A field has a label, a line of help, and settings for its kind, such as options, a currency or a default value. A new field also shows, to read, in each later step that shows every answer so far. **Steps** in its settings says where it shows and who can change it.
 
-**Conditions** show, hide, require or lock a field or a section. You read and write them as a sentence, for example "Hidden when Travel region is not International". [Fields and conditions](forms.md) has every control and rule.
+**Conditions** show, hide, require or lock a field or a section. You read and write them as a sentence, for example "Shown when Travel region is International". A condition compares the answer to another field that was asked by then, or asks whether it is answered. [Fields and conditions](forms.md) has every control and rule.
 
 ## Workflow
 
