@@ -10,8 +10,10 @@ The last release is 0.1.0. The demo and this guide show the code of today, which
 - **A step that several people decide asks for no answers.** It records approvals. An office that has to fill in a field needs a step of its own.
 - **A stand-in covers a person, not a role.** Somebody who is away [names a stand-in](away.md) for some days. The stand-in decides what waits for that person by name, and never signs as them.
 - **Times are times on the clock.** A reminder and a deadline count nights, weekends and holidays. There is no calendar of working days.
+- **A form checks few things about an answer.** It has to be there, of its kind, not too long and one of the options. You cannot set a lowest or highest number or a pattern for a text, and a [rule](forms.md#rules) shows, hides, requires or locks and does not refuse an answer.
 - **One person fills in a form.** Two people cannot write in the same request at once.
 - **Nobody can submit without an account.** The builder has a switch for a form that is open to anyone with the link. The server does not act on it yet and asks every visitor to sign in.
+- **You decide with a connection.** Without one you can fill in a form and submit it, and it goes out later. The buttons of a decision are off until the connection is back.
 - **You decide on the page.** An email has a link and no button that approves. There is no message in Slack or Teams that you can answer; a [connection](connectors.md) can only post one to a channel.
 - **A form cannot be deleted or archived.** Take away the right to submit it, and nobody starts a new request.
 

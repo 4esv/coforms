@@ -48,4 +48,4 @@ The [scope](../MVP.md) has the invariants behind these lines, and the [acceptanc
 
 ## For an agent that reads this
 
-Each page is there as Markdown: put `.md` in place of the last slash of its address. `llms.txt` at the root of the site lists them all, `llms-full.txt` is the guide in one file, and `openapi.json` describes the API.
+Each page is there as Markdown: put `.md` in place of the last slash of its address (this page is `index.md`). `llms.txt` at the root of the site lists them all, `llms-full.txt` is the guide in one file, and `openapi.json` describes the API.
