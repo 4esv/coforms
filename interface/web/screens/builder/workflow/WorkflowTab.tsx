@@ -8,7 +8,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { moveStep, removeStep, stepName } from '../../../../app/builder/edits.js'
+import { moveStep, stepName } from '../../../../app/builder/edits.js'
 import { list } from '../../../lib/conditions.js'
 import { problemOf } from '../../../lib/errors.js'
 import { useSearch } from '../../../lib/router.js'
@@ -21,7 +21,7 @@ import { Here, Split } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
 import { partsOf } from '../state/places.js'
 import { token } from '../state/shared.js'
-import { addStepAt, orderAfter } from './acts.js'
+import { addStepAt, orderAfter, removeWithFields } from './acts.js'
 import { Diagram, graphOf } from './Diagram.js'
 import { labelOfOutcome } from './facts.js'
 import { useWorkflowPeople } from './people.js'
@@ -80,9 +80,15 @@ export default function WorkflowTab(): ReactNode {
     const at = model.steps.findIndex((entry) => entry.key === key)
     const held = model.steps[at]
     if (held === undefined || at === 0) return
-    builder.edit('steps/remove', (next) => removeStep(next, key))
+    let gone = 0
+    builder.edit('steps/remove', (next) => {
+      gone = removeWithFields(next, key)
+    })
     builder.select(model.steps[at - 1]?.key ?? key)
-    builder.say(`${stepName(held)} deleted`, { undo: true })
+    builder.say(
+      `${stepName(held)} deleted${gone === 0 ? '' : `, with ${count(gone, 'field')} that only it asked`}`,
+      { undo: true }
+    )
   }
   const own = people.missing.filter((grant) => grant.step === step.key)
   const inspector = (
@@ -101,6 +107,8 @@ export default function WorkflowTab(): ReactNode {
       }}
       focusName={naming}
       onRenamed={(key) => builder.select(key)}
+      onMove={move}
+      onRemove={remove}
     />
   )
 

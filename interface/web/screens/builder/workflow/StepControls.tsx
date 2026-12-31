@@ -75,7 +75,10 @@ export function SkipField(props: {
                 label="Remove"
                 size="sm"
                 variant="ghost"
-                onClick={() => props.onChange(undefined)}
+                onClick={() => {
+                  props.onChange(undefined)
+                  builder.say('Condition removed', { undo: true })
+                }}
               />
             )}
             <Button

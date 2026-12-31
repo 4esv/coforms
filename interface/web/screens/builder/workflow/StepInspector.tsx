@@ -18,10 +18,8 @@ import {
   copyStep,
   fieldName,
   labelOutcome,
-  moveStep,
   outcomeFrom,
   removeOutcome,
-  removeStep,
   renameOutcome,
   renameStep,
   stepName,
@@ -68,6 +66,9 @@ export interface InspectorProps {
   readonly focusName: number
   /** The step has another key after a rename. */
   readonly onRenamed: (key: string) => void
+  /** The same acts as in the diagram, which say what they did and offer the way back. */
+  readonly onMove: (key: string, to: number) => void
+  readonly onRemove: (key: string) => void
 }
 
 export function StepInspector(props: InspectorProps): ReactNode {
@@ -86,7 +87,9 @@ export function StepInspector(props: InspectorProps): ReactNode {
     <Inspector
       title={stepName(step)}
       note={`Step ${index + 1} of ${model.steps.length}`}
-      {...(locked ? {} : { actions: <StepMenu {...shared} onRenamed={props.onRenamed} /> })}
+      {...(locked
+        ? {}
+        : { actions: <StepMenu {...shared} onMove={props.onMove} onRemove={props.onRemove} /> })}
     >
       <Changed place={place} />
       <ConflictBox place={place} />
@@ -189,7 +192,7 @@ function Give({ onGive }: { readonly onGive: () => Promise<void> }): ReactNode {
 }
 
 /** Order, copy and removal: what changes the row of steps and not the step. */
-function StepMenu(props: PartProps & { readonly onRenamed: (key: string) => void }): ReactNode {
+function StepMenu(props: PartProps & Pick<InspectorProps, 'onMove' | 'onRemove'>): ReactNode {
   const { step, index, model } = props
   const builder = useBuilder()
   const last = index === model.steps.length - 1
@@ -209,12 +212,12 @@ function StepMenu(props: PartProps & { readonly onRenamed: (key: string) => void
       <DropdownMenuItem
         label="Move up"
         isDisabled={index < 2}
-        onClick={() => props.edit('order', (_, next) => moveStep(next, step.key, index - 1))}
+        onClick={() => props.onMove(step.key, index - 1)}
       />
       <DropdownMenuItem
         label="Move down"
         isDisabled={index === 0 || last}
-        onClick={() => props.edit('order', (_, next) => moveStep(next, step.key, index + 1))}
+        onClick={() => props.onMove(step.key, index + 1)}
       />
       <DropdownMenuItem
         label="Duplicate"
@@ -235,11 +238,7 @@ function StepMenu(props: PartProps & { readonly onRenamed: (key: string) => void
         label="Delete step"
         variant="destructive"
         isDisabled={index === 0}
-        onClick={() => {
-          const beside = model.steps[index - 1]?.key
-          props.edit('remove', (_, next) => removeStep(next, step.key))
-          if (beside !== undefined) builder.select(beside)
-        }}
+        onClick={() => props.onRemove(step.key)}
       />
     </DropdownMenu>
   )

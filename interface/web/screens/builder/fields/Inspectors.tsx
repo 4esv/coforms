@@ -425,7 +425,7 @@ function Rules(props: {
   readonly isSection: boolean
 }): ReactNode {
   const { target, rules, place, isSection } = props
-  const { step, model, may, edit } = useBuilder()
+  const { step, model, may, edit, say } = useBuilder()
   const [open, setOpen] = useState<number | undefined>(undefined)
   const labels = fieldLabels(model)
   const nameOfSection = (key: string): string =>
@@ -531,6 +531,7 @@ function Rules(props: {
                         return others.length === 0 ? [] : [{ ...held, targets: others.join(', ') }]
                       })
                     )
+                    say('Condition removed', { undo: true })
                   }}
                 />
               </span>
