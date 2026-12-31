@@ -41,6 +41,8 @@ export { TASK_REASSIGNED, TASK_RELEASED }
 export type ReassignContext = {
   readonly flow: string
   readonly grants: readonly Grant[]
+  /** Who left the organization (ID-5): nobody gives them a task. Absent knows of nobody. */
+  readonly gone?: ReadonlySet<ActorId>
 }
 
 /**
@@ -140,6 +142,13 @@ export function reassign(
       accepted: false,
       instance,
       reason: `step ${step}: ${actor} lacks task.reassign on flow:${context.flow}`,
+    }
+  }
+  if (context.gone?.has(to)) {
+    return {
+      accepted: false,
+      instance,
+      reason: `step ${step}: ${to} left the organization, so the task cannot go to them (ID-5)`,
     }
   }
   if (round === undefined && from !== undefined) {

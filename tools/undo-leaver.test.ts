@@ -3,10 +3,20 @@ import { join } from 'node:path'
 import { Ajv2020 } from 'ajv/dist/2020.js'
 import { expect, test } from 'vitest'
 import { publishedByHash } from '../engine/flow.js'
+import {
+  applyingParts,
+  currentRound,
+  deciderOf,
+  isMet,
+  pendingOf,
+  roundOfPart,
+} from '../engine/group.js'
 import { instanceOf } from '../engine/instances.js'
+import { deprovisionedOf } from '../engine/membership.js'
 import { outboxOfEvent } from '../engine/outbox.js'
 import { UNROUTABLE_ALERT, UNROUTABLE_QUEUE } from '../engine/routing.js'
 import { trackerOf } from '../engine/tracker.js'
+import { UNDOABLE_TYPES, undoneSeqs } from '../engine/undo.js'
 import type { IntentResult } from '../server/intents.js'
 import { DANA, decides, formOf, ID, LIN, OKAFOR, SAM, SLUG, world } from './standInWorld.js'
 
@@ -153,3 +163,102 @@ test('AS-2 ID-5 a task goes back to the pool when its holder left while the requ
   expect(instanceOf(run.log(), ID)?.holder).toBeUndefined()
   done(run.claim(LIN))
 })
+
+test('ID-5 I10 WF-5 an owner cannot give a task to a person who left', () => {
+  for (const completion of ['first', 'all']) {
+    const form = formOf({ targets: [{ user: OKAFOR }], completion })
+    const run = world(form, { away: false, grants: [OWNS] })
+    run.gone(LIN)
+    expect(give(run, LIN)).toEqual({
+      status: 409,
+      error: `step advisor: ${LIN} left the organization, so the task cannot go to them (ID-5)`,
+    })
+    done(give(run, KIM))
+  }
+})
+
+test('#293 WF-6 AS-8 I10 random decisions, undos, withdrawals and departures keep one vote each, and nobody waits in silence', () => {
+  let seed = 11
+  const random = (below: number): number => {
+    seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648
+    return Math.floor((seed / 2_147_483_648) * below)
+  }
+  const pick = <T>(from: readonly T[]): T => from[random(from.length)] as T
+  const people = [OKAFOR, LIN, KIM, DANA]
+  const seen = new Set<string>()
+  for (let round = 0; round < 150; round += 1) {
+    const ask = () => ({
+      targets: people.slice(random(2), 2 + random(3)).map((user) => ({ user })),
+      completion: pick(['all', { count: 1 }, { count: 2 }]),
+    })
+    const parts = random(3) === 0 ? [undefined] : ['legal', 'finance']
+    const step = parts.length === 1 ? ask() : { parts: parts.map((key) => ({ key, ...ask() })) }
+    // Okafor is away in two of three runs, and Lin stands in for them.
+    const away = pick([true, false, 'before'] as const)
+    const run = world(formOf(step), { away, grants: [OWNS, decides(LIN), decides(KIM)] })
+    const trace = [JSON.stringify(step)]
+    for (let turn = 0; turn < 14; turn += 1) {
+      const [who, part] = [pick(people), pick(parts)]
+      const action = pick([
+        'decide',
+        'decide',
+        'decide',
+        'undo',
+        'withdraw',
+        'back',
+        'leave',
+        'give',
+      ])
+      const gone = deprovisionedOf(run.log())
+      if (action === 'leave') run.gone(who)
+      else if (action === 'withdraw') run.act(SAM, 'instance.withdrawn@1', { reason: 'Later' })
+      else if (action === 'back') run.act(SAM, 'instance.undone@1', {})
+      else if (action === 'decide' && !gone.has(who)) run.decide(who, part)
+      else if (action === 'give' && !gone.has(DANA)) give(run, who, part)
+      else if (action === 'undo' && !gone.has(DANA)) {
+        const undone = undoneSeqs(run.log())
+        const last = run
+          .log()
+          .findLast(({ seq, type }) => UNDOABLE_TYPES.includes(type) && !undone.has(seq))
+        if (last !== undefined) undo(run, DANA, last.seq)
+      }
+      trace.push(`${action} ${who} ${part}: ${run.last().type}`)
+      seen.add(run.last().type)
+      const instance = instanceOf(run.log(), ID)
+      const open = instance === undefined ? undefined : currentRound(instance)
+      if (instance === undefined || open === undefined) continue
+      const what = trace.join('\n')
+      const rounds =
+        open.parts === undefined ? [open] : applyingParts(open).map((key) => roundOfPart(open, key))
+      for (const { decisions, deciders } of rounds) {
+        // One vote for each seat, and one for each person, whoever they vote for.
+        expect(new Set(decisions.map(deciderOf)).size, what).toBe(decisions.length)
+        expect(new Set(decisions.map(({ actor }) => actor)).size, what).toBe(decisions.length)
+        const forOthers = decisions.filter(({ standsFor }) => standsFor !== undefined)
+        expect(
+          forOthers.filter(({ actor }) => deciders.includes(actor)),
+          what
+        ).toEqual([])
+      }
+      const waiting = pendingOf(open)
+      const left = deprovisionedOf(run.log())
+      expect(
+        waiting.filter((person) => left.has(person)),
+        what
+      ).toEqual([])
+      // Too few people, or nobody at all, is in the queue, and nothing else is.
+      const possible = rounds.every(
+        (own) =>
+          isMet(own) ||
+          (own.completion === 'all'
+            ? pendingOf(own).length > 0
+            : own.decisions.length + pendingOf(own).length >= own.completion.count)
+      )
+      expect(instance.queue === undefined, what).toBe(possible && waiting.length > 0)
+    }
+  }
+  expect([...seen]).toEqual(
+    expect.arrayContaining(['step.decided@1', 'step.completed@1', 'instance.undone@1'])
+  )
+  expect([...seen]).toEqual(expect.arrayContaining(['event.undone@1', 'task.reassigned@1']))
+}, 60_000)

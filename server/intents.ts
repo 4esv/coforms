@@ -1391,7 +1391,7 @@ function reassignOperation(context: IntentContext, body: Record<string, unknown>
         to ?? '',
         reason ?? '',
         version,
-        { flow: instance.flow, grants },
+        { flow: instance.flow, grants, gone: deprovisionedOf(log) },
         deps,
         from,
         part
