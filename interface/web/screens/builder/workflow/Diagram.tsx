@@ -389,7 +389,10 @@ function Node(
         data-many={many ? '' : undefined}
         data-dragging={props.dragging ? '' : undefined}
         aria-pressed={on}
-        aria-label={describeStep(model, node.index, words, fields)}
+        aria-label={[
+          describeStep(model, node.index, words, fields),
+          ...problems.filter(({ place }) => place === `step:${node.key}`).map((one) => one.words),
+        ].join('. ')}
         aria-keyshortcuts="ArrowUp ArrowDown Alt+ArrowUp Alt+ArrowDown Enter Delete"
         style={{
           insetInlineStart: node.x,
