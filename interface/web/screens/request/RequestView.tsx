@@ -43,7 +43,7 @@ import { EmptyState, ErrorState, facts, PageHeader, TextSkeleton } from '../../u
 import { Due, Person, StatusBadge, useNow, When } from '../../ui/status.js'
 import { usePhone } from '../../ui/table.js'
 import { Activity } from './Activity.js'
-import { actsOf, isTurnOf, turnOf, turnWords } from './acts.js'
+import { actsOf, inPlaceWords, isTurnOf, turnOf, turnWords } from './acts.js'
 import { Banners } from './Banners.js'
 import { Comments } from './Comments.js'
 import { Decide } from './Decide.js'
@@ -728,7 +728,7 @@ function Facts(props: {
       {!open || said || turn.ids.length === 0 ? null : (
         <span data-turn={mine ? 'you' : undefined} className={mine ? css.yourTurn : undefined}>
           {tracker?.parts === undefined
-            ? `Assigned to ${turnWords(turn.ids, me.id, (who) => nameOf(who, turn.names), turn.more)}${view.standsFor === undefined && away !== undefined ? `, ${awayWords(away, now)}` : ''}`
+            ? `Assigned to ${mine && view.standsFor !== undefined ? inPlaceWords(nameOf(view.standsFor, turn.names), turn.ids.length - 1 + turn.more) : turnWords(turn.ids, me.id, (who) => nameOf(who, turn.names), turn.more)}${view.standsFor === undefined && away !== undefined ? `, ${awayWords(away, now)}` : ''}`
             : partsSentence(tracker.parts)}
         </span>
       )}
