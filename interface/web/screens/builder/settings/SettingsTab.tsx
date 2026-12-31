@@ -22,7 +22,7 @@ import { problemOf } from '../../../lib/errors.js'
 import { invalidate, useQuery } from '../../../lib/query.js'
 import { CodeView } from '../../../ui/code.js'
 import { answerWords } from '../../../ui/form/index.js'
-import { LiveText } from '../fields/LiveText.js'
+import { LiveText, useName } from '../fields/LiveText.js'
 import { Changed, ConflictBox } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
 import css from './settings.module.css'
@@ -44,17 +44,17 @@ const IN_SUBJECT: ReadonlySet<string> = new Set([
 function Title(): ReactNode {
   const builder = useBuilder()
   const { title, slug, may } = builder
-  const [text, setText] = useState(title)
+  const typed = useName(title, slug)
+  const { text } = typed
   const [problem, setProblem] = useState<string | undefined>(undefined)
-  useEffect(() => setText(title), [title])
   if (!may.text) return <span className={css.value}>{title}</span>
   const save = async (): Promise<void> => {
     const next = text.trim()
-    if (next === title) return
-    if (next === '') return setText(title)
+    if (next === title || next === '') return typed.settle()
     try {
       await renameFlow({ title: next }, slug)
       setProblem(undefined)
+      typed.settle(text)
       await builder.reload()
       invalidate('forms')
       builder.say('Title changed')
@@ -68,11 +68,11 @@ function Title(): ReactNode {
       isLabelHidden
       width="100%"
       value={text}
-      onChange={(next) => setText(next.slice(0, 200))}
+      onChange={(next) => typed.type(next.slice(0, 200))}
       onBlur={() => void save()}
       onKeyDown={(event) => {
         if (event.key === 'Enter') void save()
-        if (event.key === 'Escape') setText(title)
+        if (event.key === 'Escape') typed.settle()
       }}
       data-input="form-title"
       {...(problem === undefined ? {} : { status: { type: 'error' as const, message: problem } })}

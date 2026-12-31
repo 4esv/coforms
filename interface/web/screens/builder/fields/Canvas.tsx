@@ -478,11 +478,14 @@ function SectionHead(props: {
   const named = editing?.kind === 'section' && editing.key === section.key
   const [text, setText] = useState(name)
   const input = useRef<HTMLInputElement>(null)
+  const current = useRef(name)
+  current.current = name
   useEffect(() => {
     if (!named) return
-    setText(name)
+    setText(current.current)
     requestAnimationFrame(() => input.current?.select())
-  }, [named, name])
+    // The name of somebody else must not replace what is typed, so only the opening reads it.
+  }, [named])
   if (named) {
     return (
       <div

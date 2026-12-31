@@ -34,6 +34,7 @@ import {
   uniteStep,
 } from '../../../../app/builder/parts.js'
 import { PlusIcon } from '../../../ui/icons.js'
+import { useName } from '../fields/LiveText.js'
 import { type LabelledFields, partFacts, targetsOf } from './facts.js'
 import type { People } from './problems.js'
 import { ApprovalsField, AssigneeField, Length, Now, SkipField } from './StepControls.js'
@@ -321,11 +322,15 @@ function PartName(props: {
   readonly onRename: (text: string) => void
 }): ReactNode {
   const name = nameOfPart(props.part)
-  const [text, setText] = useState(name)
-  useEffect(() => setText(name), [name])
+  const typed = useName(name, props.part.key)
+  const { text } = typed
   const settle = (): void => {
-    if (text.trim() === '') setText(name)
-    else if (text.trim() !== name) props.onRename(text)
+    if (text.trim() === '' || text.trim() === name) {
+      typed.settle()
+      return
+    }
+    typed.settle(text)
+    props.onRename(text)
   }
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: it hears that the focus left the control inside
@@ -334,7 +339,7 @@ function PartName(props: {
         label="Name of the part"
         value={text}
         isDisabled={props.locked}
-        onChange={(next) => setText(next)}
+        onChange={typed.type}
         onEnter={settle}
         data-part-name=""
       />
