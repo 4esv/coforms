@@ -69,7 +69,9 @@ export function readDay(text: string, now: number, zone: string): number | undef
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return undefined
   const at = Date.parse(`${text}T00:00:00Z`)
-  return Number.isNaN(at) ? undefined : at / DAY_MS
+  // The 30th of February is read as a day of March, which nobody named.
+  if (Number.isNaN(at) || new Date(at).toISOString().slice(0, 10) !== text) return undefined
+  return at / DAY_MS
 }
 
 /** The day that a time falls on in a zone, as `2027-02-01`. */

@@ -37,7 +37,7 @@ test('a relative day counts from today in the zone', () => {
   expect(readDay('today', now, NEW_YORK)).toBe(first)
   expect(readDay('today+7', now, NEW_YORK)).toBe(first + 7)
   expect(readDay('today-30', now, NEW_YORK)).toBe(first - 30)
-  for (const text of ['tomorrow', 'today+', 'today+12345', '2026-13-40', '24 Dec']) {
+  for (const text of ['tomorrow', 'today+', 'today+12345', '2026-13-40', '2027-02-30', '24 Dec']) {
     expect(readDay(text, now, NEW_YORK), text).toBeUndefined()
   }
 })
