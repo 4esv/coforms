@@ -10,6 +10,7 @@ Somebody who used 0.1.0 meets a new product on the same engine. The interface is
 
 ### When you upgrade from 0.1.0
 
+- The test cases of one check run for 5 seconds at most, and other people get their answers between two cases. A hundred cases with a rule that never ends held the server for more than half a minute (DF-1, FM-5, DX-6).
 - An assistant is told that a change landed when only the reading after it failed, and that it may have landed when the answer was lost. It read "Nothing was written. Try again in a minute" for a request that was sent, and a second try sent another one (AG-6, I1).
 - A required table with nothing but spaces in its rows is not answered, on the page and through the API (FM-4, A9).
 - An absence and a range of days begin and end on the day that people name, also where the clocks go forward at midnight, as in Chile, Cuba and the Azores. The stand-in there lost the last hour of the day before, and an absence that began on such a day showed the day before it (AS-8, VT-7).

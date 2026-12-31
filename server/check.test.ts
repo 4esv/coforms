@@ -149,3 +149,32 @@ test('#316 whoever may not change the form may not check it, and a body has its 
   const many = Array.from({ length: 101 }, () => cases.cases[0])
   expect((await check({ ...body, cases: { ...cases, cases: many } })).status).toBe(400)
 })
+
+test('#316 FM-5 cases with a rule that never ends stop, and everybody else gets their turn', async () => {
+  const check = appFor('flow.build')
+  const steps = published.steps.map((step) =>
+    step.key === 'manager' ? { ...step, skipWhen: { ts: 'while (true) {}\nreturn true' } } : step
+  )
+  const many = Array.from({ length: 100 }, (_, index) => ({ ...cases.cases[0], name: `${index}` }))
+  let turns = 0
+  const others = setInterval(() => {
+    turns += 1
+  }, 1)
+  const response = await check({
+    definition: { ...published, steps },
+    cases: { ...cases, cases: many },
+  })
+  clearInterval(others)
+  const answer = (await response.json()) as FlowCheck
+  const ran = answer.cases?.length ?? 0
+  expect(ran).toBeGreaterThan(0)
+  expect(ran).toBeLessThan(100)
+  expect(answer.cases?.every(({ ok }) => !ok)).toBe(true)
+  expect(answer.problems).toEqual([
+    {
+      path: '/cases',
+      message: `the cases ran for 5 seconds, so ${100 - ran} of 100 did not run; a rule may take too long`,
+    },
+  ])
+  expect(turns).toBeGreaterThanOrEqual(ran - 1)
+}, 60_000)

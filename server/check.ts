@@ -17,6 +17,9 @@ import type { Door } from './door.js'
 /** Each case runs the whole flow, and a rule in TypeScript runs in the sandbox. */
 const MAX_CASES = 100
 
+/** How long the cases of one check may run. A rule that never ends takes half a second in each. */
+const MAX_CASES_MS = 5_000
+
 const EMPTY = { schemaVersion: 2, steps: [] }
 
 export function mountCheck(app: Hono, door: Door): void {
@@ -49,11 +52,25 @@ export function mountCheck(app: Hono, door: Door): void {
     const { definition } = checked
     const problems = [...checked.problems]
     const published = publishedFlow(log, slug)
-    let results: readonly CheckedCase[] | undefined
+    let results: CheckedCase[] | undefined
     if (definition !== undefined && cases !== undefined) {
       try {
-        results = checkCases(definition, readCases(cases), published?.definition)
+        const file = readCases(cases)
+        results = []
+        const end = Date.now() + MAX_CASES_MS
+        for (const one of file.cases) {
+          if (Date.now() >= end) {
+            const left = file.cases.length - results.length
+            const message = `the cases ran for ${MAX_CASES_MS / 1000} seconds, so ${left} of ${file.cases.length} did not run; a rule may take too long`
+            problems.push({ path: '/cases', message })
+            break
+          }
+          results.push(...checkCases(definition, { ...file, cases: [one] }, published?.definition))
+          // The engine holds the thread for a case, so everybody else gets their turn after each.
+          await new Promise((next) => setTimeout(next))
+        }
       } catch (error) {
+        results = undefined
         const message = error instanceof Error ? error.message : String(error)
         problems.push({ path: '/cases', message: message.replace(/^cases: /, '') })
       }
