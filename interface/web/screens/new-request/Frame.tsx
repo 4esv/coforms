@@ -14,6 +14,7 @@ import { exactTime, STATUS, shortDate } from '../../lib/words.js'
 import { ActionDialog, SideSheet } from '../../ui/dialogs.js'
 import {
   type AheadStep,
+  goToSection,
   routeAhead,
   type SectionState,
   type StepItem,
@@ -223,9 +224,7 @@ export function SectionNav(props: {
                   event.preventDefault()
                   props.onGo?.()
                   setActive(section.key)
-                  document
-                    .getElementById(sectionAnchor(section.key))
-                    ?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+                  goToSection(section.key)
                 }}
               >
                 <span className="truncate">{section.title}</span>

@@ -82,6 +82,11 @@
   border-block-end: 1px solid var(--color-border);
 }
 
+/* The focus comes here from a link to the section; it is no control. */
+.section:focus {
+  outline: none;
+}
+
 .sections > :first-child + .section {
   padding-block-start: 0;
 }
