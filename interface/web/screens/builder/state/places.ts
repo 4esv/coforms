@@ -207,6 +207,28 @@ export function valueWords(form: Named, path: string, value: unknown): string {
   return typeof key === 'string' ? 'Kept' : 'Set'
 }
 
+/** Who decides on a step (WF-6): "Lee, 2 approvals", or its parts: "Finance: Lee; Legal: Nobody". */
+export function whoWords(form: Named, value: unknown): string {
+  const who = isRecord(value) ? value : {}
+  const people = (entry: Record<string, unknown>): string => {
+    const names = Array.isArray(entry.targets) ? entry.targets : []
+    const words = names.length === 0 ? 'Nobody' : valueWords(form, '/targets', names)
+    const { completion } = entry
+    if (completion === 'all') return `${words}, all of them`
+    const needed = isRecord(completion) ? Number(completion.count) : 1
+    return needed > 1 ? `${words}, ${needed} of them` : words
+  }
+  if (!Array.isArray(who.parts)) return people(who)
+  return who.parts
+    .filter(isRecord)
+    .map((part) => {
+      const { key, label } = part
+      const name = nameOfPart({ key: String(key), label: typeof label === 'string' ? label : '' })
+      return `${name}: ${people(part)}`
+    })
+    .join('; ')
+}
+
 const isPart = (path: string): boolean => split(path)[2] === 'parts' && split(path).length > 3
 
 /** Which part of a step a path is about (WF-6): ": Finance", or nothing. */
