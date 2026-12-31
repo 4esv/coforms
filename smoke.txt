@@ -1,0 +1,3 @@
+coforms: serving http://127.0.0.1:40387 on 127.0.0.1:40387
+coforms: this is a demo; anyone who can reach it can act as anyone (set COFORMS_DEMO_KEY to ask for a key)
+132 pages, 0 faults
