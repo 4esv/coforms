@@ -195,11 +195,11 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
   const verbs = outcomes.map((outcome) => outcomeVerb(outcome, facts.outcomeLabels))
   const approval = outcomes.some((outcome) => outcome === 'approve')
 
-  const due = dueAt === undefined ? '' : `, due ${shortDay(dueAt, site.timeZone, site.now)}`
+  const day = dueAt === undefined ? '' : shortDay(dueAt, site.timeZone, site.now)
+  const late = dueAt !== undefined && dueAt < site.now
+  const due = dueAt === undefined ? '' : late ? `, was due ${day}` : `, due ${day}`
   const dueRow: Rows =
-    dueAt === undefined
-      ? []
-      : [[dueAt < site.now ? 'Was due' : 'Due', fullTime(dueAt, site.timeZone)]]
+    dueAt === undefined ? [] : [[late ? 'Was due' : 'Due', fullTime(dueAt, site.timeZone)]]
   const basics: (readonly [string, string])[] = [
     ...(starter === undefined || own ? [] : ([['Requester', starter]] as const)),
     // Without a subject of its own the request has the title of the form already.
@@ -355,10 +355,11 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
       const wait = approval ? 'approval' : 'action'
       return {
         subject: `Reminder${standsFor === undefined ? '' : ` for ${standsFor}`}: ${name}${due}`,
-        lead:
+        lead: `${
           facts.actor === undefined
             ? `${own ? 'Your request' : 'This request'} still waits for ${whose} ${wait}${forStep}.`
-            : `${facts.actor} reminds you that ${what} waits for ${whose} ${wait}${forStep}.`,
+            : `${facts.actor} reminds you that ${what} waits for ${whose} ${wait}${forStep}.`
+        }${late ? ` It is overdue since ${day}.` : ''}`,
         ...said('comment'),
         ...away,
         rows: task,
@@ -370,7 +371,7 @@ function messageOf(entry: MailEntry, site: MailSite): Message {
     }
     case ESCALATION_EMAIL:
       return {
-        subject: `Overdue: ${name}${due}`,
+        subject: `Overdue: ${name}${day === '' ? '' : `, due ${day}`}`,
         lead: `${own ? 'Your request' : 'This request'} is past its due time${forStep}.`,
         ...away,
         rows: task,
