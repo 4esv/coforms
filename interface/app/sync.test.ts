@@ -80,3 +80,13 @@ test('RT-5 what waits tries again by itself while the device says that it is onl
     vi.useRealTimers()
   }
 })
+
+test('RT-3 I15 a server that asks to wait is asked again, and the change is not lost', async () => {
+  const { sync } = await page(() => json({ error: 'too many writes', code: 'rate-limited' }, 429))
+  const refused = vi.fn()
+  sync.handle({ refused, flushed: () => undefined })
+  expect(await sync.flush()).toBe(false)
+  expect(refused).not.toHaveBeenCalled()
+  expect(await sync.store?.pending()).toHaveLength(1)
+  await sync.destroy()
+})

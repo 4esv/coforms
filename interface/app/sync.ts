@@ -93,6 +93,8 @@ export async function openSync(person: string, ended?: () => void): Promise<Sync
         ended?.()
         return 'offline'
       }
+      // It asks to wait and refuses nothing.
+      if (error instanceof RequestRefused && [429, 503].includes(error.status)) return 'offline'
       if (error instanceof RequestRefused) {
         handlers?.refused(operation, error)
         return 'refused'
