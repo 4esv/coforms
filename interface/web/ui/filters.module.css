@@ -14,9 +14,7 @@
   min-inline-size: 0;
 }
 
-/* One line around every control of the page, as around the search above it. */
 .search {
-  --color-border-control: var(--color-border-emphasized);
   inline-size: 240px;
 }
 

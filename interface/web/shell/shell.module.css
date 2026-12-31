@@ -68,7 +68,8 @@
   max-inline-size: 100%;
   block-size: var(--size-element-md);
   padding-inline: var(--spacing-2);
-  border: 1px solid var(--color-border-emphasized);
+  /* The line of a text field, as around the filter under it (WCAG 1.4.11). */
+  border: 1px solid var(--color-border-control);
   border-radius: var(--radius-element);
   background: var(--color-background-surface);
   color: var(--color-text-secondary);
@@ -77,7 +78,7 @@
 }
 
 .searchBox:hover {
-  border-color: var(--color-border-control);
+  border-color: var(--color-icon-secondary);
 }
 
 .searchWords {
