@@ -7,14 +7,14 @@
 
 import { RequestRefused } from '../../client/client.js'
 import {
+  atConflict,
   type Conflict,
   changedPlaces,
   type Definition,
   mergeThree,
   same,
   valueAt,
-  withOrder,
-  withValue,
+  withTheirs,
 } from './merge.js'
 
 /** One read or write of the draft on the server. */
@@ -92,28 +92,20 @@ export function createSync(initial: ServerDraft, deps: SyncDeps): Sync {
   /** The view as the server may store it: their value at a place in conflict. */
   const sendable = (): Definition =>
     conflicts.reduce(
-      (definition, conflict) =>
-        conflict.order === true
-          ? withOrder(definition, conflict.path, conflict.theirs as readonly string[])
-          : withValue(definition, conflict.path, conflict.theirs, server.definition),
+      (definition, conflict) => withTheirs(definition, conflict, server.definition),
       view
     )
   const pending = (): boolean => !same(sendable(), server.definition)
 
   /** What the server holds at the place of a conflict now. */
-  const theirsAt = (conflict: Conflict): unknown =>
-    conflict.order === true
-      ? keysAt(server.definition, conflict.path)
-      : valueAt(server.definition, conflict.path)
+  const theirsAt = (conflict: Conflict): unknown => atConflict(server.definition, conflict)
 
   const settle = (): void => {
     conflicts = conflicts.filter((conflict) => {
       // Removing what holds the place settles it: the removal is an edit of its own.
       const holder = conflict.path.slice(0, conflict.path.lastIndexOf('/'))
       if (valueAt(view, holder) === undefined) return false
-      const mine =
-        conflict.order === true ? keysAt(view, conflict.path) : valueAt(view, conflict.path)
-      return !same(mine, theirsAt(conflict))
+      return !same(atConflict(view, conflict), theirsAt(conflict))
     })
     deps.store?.save(pending() || conflicts.length > 0 ? { server, view, conflicts } : undefined)
     deps.onState()
@@ -247,12 +239,7 @@ export function createSync(initial: ServerDraft, deps: SyncDeps): Sync {
       const conflict = conflicts.find((entry) => entry.path === path)
       if (conflict === undefined) return
       conflicts = conflicts.filter((entry) => entry !== conflict)
-      if (choice === 'theirs') {
-        view =
-          conflict.order === true
-            ? withOrder(view, path, conflict.theirs as readonly string[])
-            : withValue(view, path, conflict.theirs, server.definition)
-      }
+      if (choice === 'theirs') view = withTheirs(view, conflict, server.definition)
       settle()
       if (pending()) schedule(0)
     },
@@ -266,9 +253,4 @@ export function createSync(initial: ServerDraft, deps: SyncDeps): Sync {
       })
     },
   }
-}
-
-function keysAt(definition: Definition, path: string): unknown {
-  const list = valueAt(definition, path)
-  return Array.isArray(list) ? list.map((entry) => (entry as { key?: unknown }).key) : undefined
 }

@@ -16,7 +16,15 @@ export type Conflict = {
   readonly theirs: unknown
   /** The conflict is the order of a list; the values are the lists of its keys. */
   readonly order?: true
+  /**
+   * The settings that stand or fall together: a step has people of its own or
+   * parts with people, never both (WF-6). The values are records of them.
+   */
+  readonly together?: readonly string[]
 }
+
+/** Who decides on a step, and how: what a step with parts leaves to them (WF-6). */
+const WHO = ['targets', 'parts', 'completion', 'takeover', 'idleMinutes'] as const
 
 export type Merged = { readonly definition: Definition; readonly conflicts: readonly Conflict[] }
 
@@ -43,7 +51,17 @@ function mergeValue(
   if (isRecord(mine) && isRecord(theirs) && (base === undefined || isRecord(base))) {
     const merged: Definition = {}
     const from = isRecord(base) ? base : {}
+    const who = /^\/steps\/[^/]+$/.test(path) && splitWho(from, mine, theirs)
+    if (who) {
+      const [was, own, other] = [from, mine, theirs].map((side) => pick(side, WHO))
+      const together = { base: was, mine: own, theirs: other, together: WHO }
+      conflicts.push({ path: join(path, 'targets'), ...together })
+    }
     for (const key of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
+      if (who && (WHO as readonly string[]).includes(key)) {
+        if (mine[key] !== undefined) merged[key] = mine[key]
+        continue
+      }
       const value = mergeValue(from[key], mine[key], theirs[key], join(path, key), conflicts)
       if (value !== undefined) merged[key] = value
     }
@@ -59,6 +77,19 @@ function mergeValue(
   }
   conflicts.push({ path, base, mine, theirs })
   return mine
+}
+
+/** Whether one side gave a step parts, or took them away, while the other changed who decides. */
+function splitWho(base: Definition, mine: Definition, theirs: Definition): boolean {
+  if ((mine.parts === undefined) === (theirs.parts === undefined)) return false
+  const [was, own, other] = [base, mine, theirs].map((side) => pick(side, WHO))
+  return !same(was, own) && !same(was, other)
+}
+
+function pick(record: Definition, keys: readonly string[]): Definition {
+  return Object.fromEntries(
+    keys.flatMap((key) => (record[key] === undefined ? [] : [[key, record[key]]]))
+  )
 }
 
 type Keyed = Definition & { readonly key: string }
@@ -182,6 +213,35 @@ export function withOrder(
   }
   const sorted = [...list].sort((one, two) => rank(one.key) - rank(two.key))
   return withValue(definition, path, sorted)
+}
+
+const holderOf = (path: string): string => path.slice(0, path.lastIndexOf('/'))
+
+/** What a definition holds at the place of a conflict: a value, an order of keys, or a set of settings. */
+export function atConflict(definition: Definition, conflict: Conflict): unknown {
+  if (conflict.together !== undefined) {
+    const holder = valueAt(definition, holderOf(conflict.path))
+    return isRecord(holder) ? pick(holder, conflict.together) : undefined
+  }
+  const value = valueAt(definition, conflict.path)
+  if (conflict.order !== true) return value
+  return Array.isArray(value) ? value.map((entry) => (entry as Keyed).key) : undefined
+}
+
+/** A copy of the definition with the other person's value at the place of a conflict. */
+export function withTheirs(
+  definition: Definition,
+  conflict: Conflict,
+  like: Definition
+): Definition {
+  const { path, theirs, together } = conflict
+  if (conflict.order === true) return withOrder(definition, path, theirs as readonly string[])
+  if (together === undefined) return withValue(definition, path, theirs, like)
+  const held = isRecord(theirs) ? theirs : {}
+  return together.reduce(
+    (next, key) => withValue(next, join(holderOf(path), key), held[key], like),
+    definition
+  )
 }
 
 /** The smallest places that differ between two definitions, for the marks on recent changes. */

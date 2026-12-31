@@ -7,7 +7,7 @@ import type { Mode, Present } from '../realtime.js'
 import { avatar, type Child } from '../ui.js'
 import { el, press } from './dom.js'
 import { fieldLabels, fieldName, fieldOf, stepName, stepOf, wordsOf } from './edits.js'
-import { type Conflict, isRecord, split } from './merge.js'
+import { atConflict, type Conflict, isRecord, split } from './merge.js'
 import {
   type BuilderModel,
   type BuilderStep,
@@ -252,12 +252,18 @@ export function conflictBoxes(builder: Builder, place: string): Child {
   return conflictsAt(builder, place).map((conflict) => {
     const author = builder.authors.get(place) ?? 'Someone else'
     const part = partName(conflict.path)
+    // Who decides on a step is its parts, or its own people (WF-6).
+    const people = (value: unknown): unknown => {
+      if (conflict.together === undefined || !isRecord(value)) return value
+      if (!Array.isArray(value.parts)) return value.targets
+      return value.parts.filter(isRecord).map((entry) => entry.label ?? entry.key)
+    }
     const side = (who: string, value: unknown, choice: 'mine' | 'theirs', label: string) =>
       el(
         'div',
         { class: 'b-side' },
         el('span', { class: 'small muted' }, who),
-        el('span', { class: 'b-side-value' }, valueWords(builder, conflict.path, value)),
+        el('span', { class: 'b-side-value' }, valueWords(builder, conflict.path, people(value))),
         press({
           label,
           dataset: { [choice === 'mine' ? 'keepMine' : 'takeTheirs']: conflict.path },
@@ -267,7 +273,7 @@ export function conflictBoxes(builder: Builder, place: string): Child {
     const mine =
       conflict.order === true
         ? (conflict.mine as readonly string[])
-        : currentValue(builder, conflict.path)
+        : atConflict(builder.sync.view(), conflict)
     return el(
       'div',
       {
@@ -290,15 +296,6 @@ export function conflictBoxes(builder: Builder, place: string): Child {
       )
     )
   })
-}
-
-function currentValue(builder: Builder, path: string): unknown {
-  let value: unknown = builder.sync.view()
-  for (const part of split(path)) {
-    if (Array.isArray(value)) value = value.find((entry) => isRecord(entry) && entry.key === part)
-    else value = isRecord(value) ? value[part] : undefined
-  }
-  return value
 }
 
 /** The people at a place, each with a colour and a name; `inside` counts the fields of a step too. */

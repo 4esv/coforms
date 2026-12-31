@@ -8,12 +8,14 @@ import { mergeDefinitions } from '../engine/merge.js'
 import { removeStep, stepOf } from '../interface/app/builder/edits.js'
 import { valueAt } from '../interface/app/builder/merge.js'
 import type { BuilderModel } from '../interface/app/builder/model.js'
+import { divideStep } from '../interface/app/builder/parts.js'
 import type { openRealtime, Present, RealtimeOptions } from '../interface/app/realtime.js'
 import { setClient } from '../interface/client/client.js'
 import {
   conflictName,
   placeOfConflict,
   tabOfConflict,
+  whoWords,
 } from '../interface/web/screens/builder/state/places.js'
 import { dropField, editField } from '../interface/web/screens/builder/state/shared.js'
 import { type BuilderStore, openBuilder } from '../interface/web/screens/builder/state/store.js'
@@ -300,4 +302,52 @@ test('#294 A1 a step that I removed and another person changed shows its conflic
   await priya.act((builder) => builder.resolve('/steps/finance', 'mine'))
   await settle()
   expect(dana.see().model.steps.map((step) => step.key)).toEqual(['request', 'manager'])
+})
+
+test('#294 WF-6 a step gets parts while another person changes who decides: one choice, and both are valid', async () => {
+  for (const [first, choice] of [
+    ['parts', 'mine'],
+    ['parts', 'theirs'],
+    ['people', 'mine'],
+    ['people', 'theirs'],
+    ['all', 'mine'],
+    ['all', 'theirs'],
+  ] as const) {
+    desk.definition = parse(JSON.stringify(FORM))
+    desk.bases.set(contentHash(desk.definition), desk.definition)
+    const dana = await sit('dana')
+    const priya = await sit('priya')
+    const divide = (seat: Seat): Promise<void> =>
+      seat.change('step:finance/who', (model) => {
+        const step = stepOf(model, 'finance')
+        if (step === undefined) return
+        divideStep(step)
+        for (const part of step.parts) part.targets = ['user:kim']
+      })
+    const appoint = (seat: Seat): Promise<void> =>
+      seat.change('step:finance/who', (model) => {
+        const step = stepOf(model, 'finance')
+        if (step === undefined) return
+        if (first === 'all') step.completion = 'all'
+        else step.targets = ['user:omar']
+      })
+    // Dana saves first. Priya's page then holds the conflict.
+    await (first === 'parts' ? divide(dana) : appoint(dana))
+    await (first === 'parts' ? appoint(priya) : divide(priya))
+    await settle()
+    const at = '/steps/finance/targets'
+    expect(priya.see().conflicts.map((entry) => entry.path)).toEqual([at])
+    expect(priya.see().save.state, 'an open question refuses nothing').toBe('conflict')
+    const [conflict] = priya.see().conflicts
+    const words = [conflict?.mine, conflict?.theirs].map((value) => whoWords(priya.see(), value))
+    expect(words).toContain('Part 1: Unknown person; Part 2: Unknown person')
+    await priya.act((builder) => builder.resolve(at, choice))
+    await settle()
+    expect([priya.see().save.state, priya.see().save.reason]).toEqual(['saved', ''])
+    expect(dana.see().definition).toEqual(priya.see().definition)
+    const divided = (first === 'parts') === (choice === 'theirs')
+    expect(stepOf(dana.see().model, 'finance')?.parts.length).toBe(divided ? 2 : 0)
+    for (const store of open.splice(0)) store.close()
+    await settle()
+  }
 })

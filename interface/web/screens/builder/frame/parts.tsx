@@ -9,7 +9,7 @@ import { Heading } from '@astryxdesign/core/Heading'
 import { ResizeHandle, useResizable } from '@astryxdesign/core/Resizable'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
 import type { ReactNode } from 'react'
-import { valueAt } from '../../../../app/builder/merge.js'
+import { atConflict } from '../../../../app/builder/merge.js'
 import { givenName } from '../../../../app/format.js'
 import { useBuilder } from '../state/builder.js'
 import {
@@ -21,6 +21,7 @@ import {
   placeOfConflict,
   placeOfPath,
   valueWords,
+  whoWords,
 } from '../state/places.js'
 import css from './parts.module.css'
 
@@ -172,14 +173,15 @@ export function ConflictBox({ place }: { readonly place: string }): ReactNode {
   return open.map((conflict) => {
     const author = builder.authors.get(placeOfPath(conflict.path)) ?? 'Someone else'
     const part = partName(conflict.path)
-    const mine =
-      conflict.order === true ? conflict.mine : valueAt(builder.definition, conflict.path)
+    const mine = conflict.order === true ? conflict.mine : atConflict(builder.definition, conflict)
     const words = (value: unknown): string =>
       conflict.order === true
         ? (value as readonly string[])
             .map((key) => placeName(builder.model, placeOf(partsOf(place).step, key)))
             .join(', ')
-        : valueWords(builder, conflict.path, value)
+        : conflict.together !== undefined
+          ? whoWords(builder, value)
+          : valueWords(builder, conflict.path, value)
     return (
       <section
         key={conflict.path}
@@ -190,7 +192,7 @@ export function ConflictBox({ place }: { readonly place: string }): ReactNode {
         <Banner
           status="warning"
           collapsible={false}
-          title={`You and ${author} both changed ${part === '' ? conflictName(model, conflict) : part}`}
+          title={`You and ${author} both changed ${conflict.together !== undefined ? 'who decides' : part === '' ? conflictName(model, conflict) : part}`}
         >
           <dl className={css.versions}>
             <div>
