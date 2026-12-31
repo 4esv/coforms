@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { actsOf, turnWords } from './acts.js'
+import { actsOf, inPlaceWords, turnWords } from './acts.js'
 
 const name = (id: string): string => ({ a: 'Ann Lee', b: 'Bo Marsh', c: 'Cy Orr' })[id] ?? id
 
@@ -10,6 +10,12 @@ describe('whose turn it is', () => {
     expect(turnWords(['a', 'b', 'c'], 'me', name, 2)).toBe('Ann Lee, Bo Marsh +3')
     expect(turnWords(['a', 'b', 'me'], 'me', name, 2)).toBe('you and 4 others')
     expect(turnWords([], 'me', name)).toBe('')
+  })
+
+  it('names the reader who stands in, and not only the person who is away (AS-8)', () => {
+    expect(inPlaceWords('Ann Lee', 0)).toBe('you for Ann Lee')
+    expect(inPlaceWords('Ann Lee', 1)).toBe('you for Ann Lee, or 1 other person')
+    expect(inPlaceWords('Ann Lee', 3)).toBe('you for Ann Lee, or 3 other people')
   })
 
   it('keeps the newest act of a step and leaves out an undone one', () => {
