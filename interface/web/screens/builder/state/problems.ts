@@ -11,6 +11,7 @@ import {
   unsureReads,
 } from '../../../../app/builder/edits.js'
 import {
+  type BuilderField,
   type BuilderModel,
   type BuilderStep,
   CHOICE_CONTROLS,
@@ -20,16 +21,22 @@ import {
 } from '../../../../app/builder/model.js'
 import { nameOfPart } from '../../../../app/builder/parts.js'
 import { hidesNothing, ruleWords } from '../fields/rules.js'
-import { placeOf } from './places.js'
+import { partsOf, placeOf } from './places.js'
 import { sectionName } from './sections.js'
-import { homeOf } from './shared.js'
+import { accessOf, homeOf } from './shared.js'
 
 export interface FormProblem {
   /** An error is a form that nobody can complete; a warning is likely a mistake. */
   readonly level: 'error' | 'warning'
   readonly words: string
   readonly place: string
+  /** Where one repairs it, when the place does not say so. */
+  readonly tab?: 'fields' | 'workflow'
 }
+
+/** The tab where one repairs a problem: a field on the form, the rest in the workflow. */
+export const tabOfProblem = ({ place, tab }: FormProblem): 'fields' | 'workflow' =>
+  tab ?? (partsOf(place).field === undefined ? 'workflow' : 'fields')
 
 export function problemsOf(model: BuilderModel): readonly FormProblem[] {
   const found: FormProblem[] = []
@@ -40,6 +47,7 @@ export function problemsOf(model: BuilderModel): readonly FormProblem[] {
       level: 'warning',
       words: 'The form has no fields',
       place: placeOf(model.steps[0]?.key),
+      tab: 'fields',
     })
   }
   for (const step of model.steps) {
@@ -67,6 +75,13 @@ export function problemsOf(model: BuilderModel): readonly FormProblem[] {
       }
       if (field.label.trim() === '') {
         found.push({ level: 'warning', words: `A field in ${name} has no label`, place: at })
+      }
+      if (homeOf(model, field.key) === step && nobodyFillsIn(model, field)) {
+        found.push({
+          level: 'warning',
+          words: `Nobody can fill in ${fieldName(field)}: ${name}${step === model.steps.at(-1) ? ' only shows' : ' and the steps after it only show'} it`,
+          place: at,
+        })
       }
       for (const rule of step.rules) {
         if (!splitList(rule.targets).includes(field.key) || !hidesNothing(step, rule)) continue
@@ -106,6 +121,13 @@ export function problemsOf(model: BuilderModel): readonly FormProblem[] {
   return found
 }
 
+/** Whether every step only shows a field that has no value of its own (FM-3). */
+const nobodyFillsIn = (model: BuilderModel, field: BuilderField): boolean =>
+  field.control !== 'static' &&
+  field.raw?.default === undefined &&
+  field.raw?.valueFrom === undefined &&
+  !model.steps.some((step) => accessOf(step, field.key) === 'edit')
+
 /** The conditions of the fields of a step that have no answer to read, or nothing to compare it with. */
 function ofConditions(model: BuilderModel, step: BuilderStep): readonly FormProblem[] {
   const found: FormProblem[] = []
@@ -120,7 +142,12 @@ function ofConditions(model: BuilderModel, step: BuilderStep): readonly FormProb
     const place = placeOf(step.key, isSection ? undefined : target)
     const say = (level: FormProblem['level'], words: string): void => {
       if (found.some((entry) => entry.words === words)) return
-      found.push({ level, words: `A condition of ${about} ${words}`, place })
+      found.push({
+        level,
+        words: `A condition of ${about} ${words}`,
+        place,
+        ...(isSection ? { tab: 'fields' as const } : {}),
+      })
     }
     for (const key of new Set(readsOf(rule.when))) {
       const home = homeOf(model, key)
