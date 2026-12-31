@@ -5,11 +5,17 @@ import { type FlowDefinition, parse } from '../engine/definition.js'
 import { classifyChange } from '../engine/edit.js'
 import { contentHash } from '../engine/instance.js'
 import { mergeDefinitions } from '../engine/merge.js'
+import { removeStep, stepOf } from '../interface/app/builder/edits.js'
 import { valueAt } from '../interface/app/builder/merge.js'
 import type { BuilderModel } from '../interface/app/builder/model.js'
 import type { openRealtime, Present, RealtimeOptions } from '../interface/app/realtime.js'
 import { setClient } from '../interface/client/client.js'
-import { editField } from '../interface/web/screens/builder/state/shared.js'
+import {
+  conflictName,
+  placeOfConflict,
+  tabOfConflict,
+} from '../interface/web/screens/builder/state/places.js'
+import { dropField, editField } from '../interface/web/screens/builder/state/shared.js'
 import { type BuilderStore, openBuilder } from '../interface/web/screens/builder/state/store.js'
 
 // Issue #294, DF-3, RT-2, S03, A1, A4, A5: two people in one form, as each of
@@ -253,4 +259,45 @@ test('#294 A1 two people edit one label within a second: each sees both values, 
   await settle()
   expect(dana.see().definition).toEqual(priya.see().definition)
   expect(saved(CITY)).not.toBe(first)
+})
+
+test('#294 A1 a field that I removed and another person changed shows its conflict at the step', async () => {
+  const dana = await sit('dana')
+  const priya = await sit('priya')
+  const cost = '/steps/request/fields/cost'
+  await dana.label('cost', 'Amount')
+  await priya.change('remove', (model) => dropField(model, 'request', 'cost'))
+  await settle()
+  const { model, conflicts } = priya.see()
+  const [conflict] = conflicts
+  if (conflict === undefined) throw new Error('no conflict')
+  expect(conflict).toMatchObject({ path: cost, mine: undefined, theirs: { label: 'Amount' } })
+  expect(placeOfConflict(model, cost), 'the field has no place of its own any more').toBe(
+    'step:request'
+  )
+  expect(tabOfConflict(model, cost, 'settings')).toBe('fields')
+  expect(conflictName(model, conflict)).toBe('Amount')
+  await priya.act((builder) => builder.resolve(cost, 'theirs'))
+  await settle()
+  expect(priya.see().model).toEqual(dana.see().model)
+})
+
+test('#294 A1 a step that I removed and another person changed shows its conflict at the form', async () => {
+  const dana = await sit('dana')
+  const priya = await sit('priya')
+  await Promise.all([
+    dana.change('step:finance/outcomes', (model) => {
+      const step = stepOf(model, 'finance')
+      if (step !== undefined) step.outcomes = 'approve, reject'
+    }),
+    priya.change('steps/remove', (model) => removeStep(model, 'finance')),
+  ])
+  await settle()
+  const { model, conflicts } = priya.see()
+  expect(conflicts.map((entry) => entry.path)).toEqual(['/steps/finance'])
+  expect(placeOfConflict(model, '/steps/finance')).toBe('flow')
+  expect(tabOfConflict(model, '/steps/finance', 'workflow')).toBe('settings')
+  await priya.act((builder) => builder.resolve('/steps/finance', 'mine'))
+  await settle()
+  expect(dana.see().model.steps.map((step) => step.key)).toEqual(['request', 'manager'])
 })

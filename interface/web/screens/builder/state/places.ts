@@ -45,6 +45,37 @@ export function placeOfPath(path: string): string {
   return placeOf(parts[1], at === -1 ? undefined : parts[at + 1])
 }
 
+/**
+ * Where a conflict stands on the screen. What this person removed has no place
+ * of its own any more: a field shows at its step, and a step at the form.
+ */
+export function placeOfConflict(model: BuilderModel, path: string): string {
+  const { step, field } = partsOf(placeOfPath(path))
+  const held = step === undefined ? undefined : stepOf(model, step)
+  if (held === undefined) return 'flow'
+  return placeOf(held.key, fieldOf(held, field ?? '') === undefined ? undefined : field)
+}
+
+/** The tab that shows a conflict, from the tab that is open. */
+export function tabOfConflict(model: BuilderModel, path: string, tab: string): string {
+  const { step, field } = partsOf(placeOfConflict(model, path))
+  if (step === undefined) return 'settings'
+  if (field !== undefined || path.includes('/fields/')) return 'fields'
+  return tab === 'fields' ? tab : 'workflow'
+}
+
+/** The name of what a conflict is about, also when this person removed it. */
+export function conflictName(
+  model: BuilderModel,
+  conflict: { readonly path: string; readonly theirs: unknown }
+): string {
+  const place = placeOfPath(conflict.path)
+  const { theirs } = conflict
+  const label = partName(conflict.path) === '' && isRecord(theirs) ? theirs.label : undefined
+  if (placeOfConflict(model, conflict.path) !== place && typeof label === 'string') return label
+  return placeName(model, place)
+}
+
 /** A place in words: "Summary", "Chair review" or "Form settings". */
 export function placeName(model: BuilderModel, place: string): string {
   const { step, field } = partsOf(place)
