@@ -403,3 +403,23 @@
   margin: 0;
   color: var(--color-text-secondary);
 }
+
+/* A page at 200% or 400% is this short, and so is a phone on its side: the bars
+   would leave nothing to read. The screen keeps a height of its own, and what
+   stands over it scrolls away (WCAG 1.4.4, 1.4.10). */
+@media (height < 420px) {
+  .main {
+    overflow: auto;
+  }
+
+  .screen {
+    flex: none;
+    block-size: 420px;
+  }
+
+  .bottom {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
+  }
+}
