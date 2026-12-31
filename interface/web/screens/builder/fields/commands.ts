@@ -31,6 +31,7 @@ import {
   toggleRequired,
 } from '../state/sections.js'
 import { dropField, renameEverywhere, setAccess, token } from '../state/shared.js'
+import { showsAll, showTo } from './follow.js'
 
 /** Where a new or a moved field goes: into a section, before a field or at its end. */
 export interface Spot {
@@ -87,11 +88,13 @@ export function commandsOf(
     add: (control, spot = here()) => {
       let key = ''
       builder.edit(`${placeOf(step.key)} add ${token()}`, (model) => {
+        const later = showsAll(model, step.key)
         key = addField(model, step.key, control, token())
         const held = stepOf(model, step.key)
         if (held === undefined) return
         placeField(held, key, spot.section, spot.before)
         if (control === 'static') setAccess(model, step.key, key, 'read')
+        showTo(model, later, [key])
       })
       select([key])
       setEditing({ kind: 'field', key })
@@ -110,7 +113,9 @@ export function commandsOf(
       if (found.length === 0) return false
       let keys: readonly string[] = []
       builder.edit(`${placeOf(step.key)} paste ${token()}`, (model) => {
+        const later = showsAll(model, step.key)
         keys = pasteFields(model, step.key, found, last)
+        showTo(model, later, keys)
       })
       select(keys)
       builder.say(`Pasted ${nameAll(found)}`, { undo: true })
@@ -122,8 +127,10 @@ export function commandsOf(
       const chosen = inOrder(step, fields)
       let keys: readonly string[] = []
       builder.edit(`${placeOf(step.key)} duplicate ${token()}`, (model) => {
+        const later = showsAll(model, step.key)
         const copies = readCopied(copyFields(step, fields))
         keys = pasteFields(model, step.key, copies, chosen.at(-1)?.key)
+        showTo(model, later, keys)
       })
       select(keys)
       const [only] = keys
