@@ -13,7 +13,8 @@ vi.mock('../../lib/session.js', () => ({
   useSession: () => ({ me: { id: 'lee', displayName: 'Lee Okafor' } }),
   usePeople: () => ({ people: [], nameOf: (id: string) => (id === 'ana' ? 'Ana Lima' : id) }),
 }))
-vi.mock('../../ui/phone.js', () => ({ usePhone: () => false }))
+const device = vi.hoisted(() => ({ phone: false }))
+vi.mock('../../ui/phone.js', () => ({ usePhone: () => device.phone }))
 vi.mock('../../ui/status.js', () => ({ When: () => 'just now' }))
 
 const one: PreparedDecision = {
@@ -79,4 +80,29 @@ test('AG-4 what is for the reader stands first, and what is for a colleague offe
   expect(card).toContain('for Ana Lima')
   expect(card).not.toContain('Use this')
   expect(card).not.toContain('Set aside')
+})
+
+test('AG-4 VT-1 on a phone the card is two lines until the reader asks, so the request keeps its room', () => {
+  device.phone = true
+  try {
+    const card = draw([one])
+    for (const words of [
+      'Prepared by Desk helper',
+      'Approve',
+      ', with a comment',
+      'Show',
+      'Use this',
+    ])
+      expect(card).toContain(words)
+    for (const words of ['Within the limit of the program', 'The advisor agrees', 'Set aside'])
+      expect(card).not.toContain(words)
+    // What changed since is no detail: it stands there at once.
+    const old = draw([{ ...one, outdated: true, changedFields: ['advisor_note'] }])
+    expect(old).toContain('Out of date: advisor note changed since.')
+    // Nothing is folded away that has nothing in it.
+    const { comment: _, ...bare } = one
+    expect(draw([bare])).not.toContain('with a comment')
+  } finally {
+    device.phone = false
+  }
 })
