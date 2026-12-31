@@ -25,7 +25,10 @@ export type FieldError = {
  * control. The function is pure and deterministic (I6).
  */
 export function validateField(field: Field, value: unknown): FieldError | undefined {
-  const message = check(field.control, field.options, value) ?? tooLong(field.control, value)
+  // The length of a text comes first: a pattern reads a long one again and again (FM-4).
+  const long = typeof value === 'string' ? tooLong(field.control, value) : undefined
+  const message =
+    long ?? check(field.control, field.options, value) ?? tooLong(field.control, value)
   return message === undefined ? undefined : { path: field.key, message }
 }
 

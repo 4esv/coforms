@@ -10,6 +10,7 @@ Somebody who used 0.1.0 meets a new product on the same engine. The interface is
 
 ### When you upgrade from 0.1.0
 
+- A long text is refused before a pattern reads it. An email address of a few hundred thousand characters in a submission held every other request of the server for minutes (FM-4, FM-1).
 - `coforms flow validate` and `POST /api/v1/flows/{slug}/check` warn with `requester-may-approve` when the only people who approve a request are the requester or somebody that the requester chooses. It is a warning, and the form can be published as before (#316, DF-1, AS-1).
 - An assistant reads what is so before it asks you. `try_form` names each answer that a submission would refuse and shows where a return leads, `read_form` says when a field is required or hidden and which columns a table has, `check_form` says why a test case was refused, `save_form_draft` runs the test cases and says how to keep them, and `submit_request` gives the page for a file or a signature that only a person can add. A test case in `POST /api/v1/flows/{slug}/check` and in `coforms flow test --json` has the `refusal` that came (#316, AG-6, DX-6).
 - A dry run says what a submit of the same answers would refuse, by field, and still shows the route: `refused` in the answer of `POST /api/v1/flows/{slug}/dry-run`, and a line for each in `coforms flow dry-run` (#316, DR-1, FM-4, I7).

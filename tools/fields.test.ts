@@ -255,3 +255,12 @@ test('FM-4 OU-1 a value has a longest size, and the refusal names the field and 
   expect(reason('repeating', [{ note: 'x'.repeat(LONGEST.text) }])).toBeUndefined()
   expect(reason('repeating', [{ note: 'x'.repeat(LONGEST.rows) }])?.message).toMatch('too long')
 })
+
+test('FM-4 a long text is refused before a pattern reads it, so one answer cannot stop the server', () => {
+  // Without the limit first, this takes minutes, and nobody else gets an answer meanwhile.
+  const long = `a@${'.'.repeat(20_000)}@`
+  const start = performance.now()
+  const reason = validateField({ key: 'mail', control: 'email' } as Field, long)
+  expect(reason?.message).toBe('is too long: 20,003 characters, and the limit is 2,000')
+  expect(performance.now() - start).toBeLessThan(100)
+})
