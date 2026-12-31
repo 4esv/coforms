@@ -46,10 +46,17 @@ import {
 } from '../engine/comments.js'
 import { compileRules } from '../engine/compile.js'
 import { STEP_DECIDED } from '../engine/decide.js'
-import { type FlowDefinition, type FlowStep, type JsonValue, parse } from '../engine/definition.js'
+import {
+  type FlowDefinition,
+  type FlowStep,
+  fieldsOf,
+  type JsonValue,
+  parse,
+} from '../engine/definition.js'
 import { definitionDiff, type VersionRef } from '../engine/diff.js'
 import { dryRun } from '../engine/dryrun.js'
 import { classifyChange, type DefinitionChange } from '../engine/edit.js'
+import { isOverLimit } from '../engine/fields.js'
 import { fileIds } from '../engine/files.js'
 import {
   changeTitle,
@@ -1604,6 +1611,14 @@ export function createApp(config: Config, pool: Pool, hub: Hub = createHub()): H
         },
         403
       )
+    }
+    // A draft holds what a submit would refuse, and to lay out a megabyte holds the server.
+    const values = instance.submitted === false ? view.values : {}
+    const long = published.definition.steps
+      .flatMap(fieldsOf)
+      .find((field) => isOverLimit(field, values[field.key]))
+    if (long !== undefined) {
+      return c.json({ error: `${long.key} is too long for a submission, so for a PDF too` }, 409)
     }
     const requests = await readRequests(pool)
     const number = requests.get(instanceId)?.number ?? 'Request'

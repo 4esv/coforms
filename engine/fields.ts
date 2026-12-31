@@ -59,6 +59,16 @@ function tooLong(control: ControlType, value: unknown): string | undefined {
   return `is too long: ${has} characters, and the limit is ${may}`
 }
 
+/**
+ * Whether a value passes the longest one that a submission may hold. A draft may
+ * hold it, as it holds any answer that is not finished, and nobody prints it.
+ */
+export function isOverLimit({ control }: Pick<Field, 'control'>, value: unknown): boolean {
+  if (value === undefined || value === null) return false
+  if (typeof value === 'string') return tooLong(control, value) !== undefined
+  return JSON.stringify(value).length > LONGEST.rows
+}
+
 /** The date form that a `date` control accepts (FM-1): ISO 8601, day precision. */
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 

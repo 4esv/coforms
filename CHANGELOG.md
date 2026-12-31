@@ -10,6 +10,7 @@ Somebody who used 0.1.0 meets a new product on the same engine. The interface is
 
 ### When you upgrade from 0.1.0
 
+- The PDF of a draft that holds an answer longer than any submission takes answers 409 and names it. Laying out such a draft held every other request of the server for up to 20 seconds (FM-4, OU-1).
 - A day that no calendar has, such as 2027-02-30, is refused in an absence, a filter and a report. It counted as 2 March, so somebody stood in two days longer than anybody had said (AS-8, VT-7).
 - The history no longer says that an agent prepared a decision when the person had answered that proposal with a return before. A decision that names it is refused, as with a proposal that never was (AG-4, A9).
 - An absence for one form does not tell a person which forms exist. A form that they have nothing to do with answers as one that does not exist, as it does for the key of an agent (I8, AS-8).

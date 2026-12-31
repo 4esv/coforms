@@ -1113,6 +1113,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '409':
+          description: >-
+            A draft holds an answer that is too long for a submission, and
+            `error` names it (FM-4)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
         '422':
           description: >-
             A rule of the step gives no answer, so there is no form to print

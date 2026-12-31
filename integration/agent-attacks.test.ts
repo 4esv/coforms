@@ -626,6 +626,12 @@ test('AG-1 FM-4 no answer of one request stops the reads of everybody', async ()
   await done(monica.post('instance.started@1', { flow: 'attack-values', instanceId, values: {} }))
   const submitted = await post('instance.submitted@1', { instanceId, version: 0, values })
   expect(submitted).toMatchObject({ status: 409, body: { errors: [{ path: 'mail' }] } })
+  // A draft keeps an answer that no submission takes, and its PDF would take twenty seconds of everybody.
+  const many = { rows: Array.from({ length: 90_000 }, () => ({ a: 1 })) }
+  expect(await post('draft.edited@1', { instanceId, values: many })).toMatchObject({ status: 201 })
+  expect((await monica.read(`/instances/${instanceId}/pdf`)).status).toBe(409)
+  await done(monica.post('draft.edited@1', { instanceId, values: { rows: [{ a: 1 }] } }))
+  expect((await monica.read(`/instances/${instanceId}/pdf`)).status).toBe(200)
   for (const path of ['/instances/export.csv?flow=attack-values', `/instances/${instanceId}`]) {
     expect((await monica.read(path)).status, path).toBe(200)
   }
