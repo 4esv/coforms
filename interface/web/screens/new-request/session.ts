@@ -40,6 +40,27 @@ export interface Snapshot {
   readonly elsewhere: Values | undefined
   /** The files that are on their way or did not arrive, by field. */
   readonly uploads: Readonly<Record<string, 'sending' | 'failed'>>
+  /** Why a submit that waited for the connection did not stand. */
+  readonly notSubmitted: Problem | undefined
+}
+
+/** What went wrong while nobody looked, for the head of the page; `again` when a new try can help. */
+export function troubleOf(
+  now: Snapshot
+): { readonly title: string; readonly text: string; readonly again: boolean } | undefined {
+  if (now.notSubmitted !== undefined) {
+    return {
+      title: 'This request was not submitted',
+      text: now.notSubmitted.message,
+      again: false,
+    }
+  }
+  if (now.save.kind !== 'failed') return undefined
+  return {
+    title: 'Your last answers are not saved',
+    text: `${now.save.problem.message} They stay on this page until they are saved.`,
+    again: true,
+  }
 }
 
 /** Why a form may not go on: a file of one of these fields is not with the server. */
@@ -113,6 +134,7 @@ export class DraftSession {
     submitWaits: false,
     elsewhere: undefined,
     uploads: {},
+    notSubmitted: undefined,
   }
   /** What the server holds, as far as this session knows. */
   #server: Values = {}
@@ -392,6 +414,17 @@ export class DraftSession {
     if (this.#running > 0) return
     this.#refused.delete(String(operation.id))
     const problem = problemOf(error)
+    if (operation.type === INTENT.submitted) {
+      const { now = Date.now } = this.#options
+      this.#change({
+        submitWaits: false,
+        notSubmitted: problem,
+        errors: { ...this.#snapshot.errors, ...problem.fields },
+        // The answers went out before it, unless one of them was refused too.
+        ...(this.#dirty.size === 0 ? { save: { kind: 'saved', at: now() } } : {}),
+      })
+      return
+    }
     this.#change({
       submitWaits: false,
       errors: { ...this.#snapshot.errors, ...problem.fields },
@@ -404,6 +437,7 @@ export class DraftSession {
    * waits for the connection, else the reason, with the fields it names.
    */
   async submit(): Promise<Problem | 'queued' | undefined> {
+    this.#change({ notSubmitted: undefined })
     await this.begin()
     // An answer that the server did not take must not stay behind unseen.
     const { save } = this.#snapshot

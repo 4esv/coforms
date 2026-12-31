@@ -4,7 +4,14 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import { openLocal } from '../../../app/local.js'
 import { type InstanceView, type Operation, RequestRefused } from '../../../client/client.js'
-import { DraftSession, HANDLERS, PAUSE_MS, sessionOf, uploadProblems } from './session.js'
+import {
+  DraftSession,
+  HANDLERS,
+  PAUSE_MS,
+  sessionOf,
+  troubleOf,
+  uploadProblems,
+} from './session.js'
 
 const definition = {
   schemaVersion: 2,
@@ -301,4 +308,41 @@ test('FM-1 FM-4 a file that is on its way or did not arrive stands beside its fi
   expect(uploadProblems(session.snapshot().uploads, ['title'])).toEqual({})
   session.upload('scan', undefined)
   expect(session.snapshot()).toMatchObject({ uploads: {}, errors: {} })
+})
+
+test('A4 RT-5 a submit that waited and is refused says that the request did not go out', async () => {
+  const { session, state, flush } = await made(() => 'offline')
+  session.set('total', 3)
+  expect(await session.submit()).toBe('queued')
+  state.answer = (operation) =>
+    operation.type === 'instance.submitted@1'
+      ? new RequestRefused(409, 'step request: title is required', [
+          { path: 'title', message: 'is required' },
+        ])
+      : 'sent'
+  await flush()
+  await vi.waitFor(() => expect(session.snapshot().submitWaits).toBe(false))
+  expect(session.snapshot().errors).toEqual({ title: 'This field is required.' })
+  expect(troubleOf(session.snapshot())).toMatchObject({
+    title: 'This request was not submitted',
+    again: false,
+  })
+  expect(session.snapshot().save.kind, 'the answers did go out').not.toBe('failed')
+  // The next try starts clean.
+  state.answer = () => 'sent'
+  session.set('title', 'Radar')
+  expect(await session.submit()).toBeUndefined()
+  expect(troubleOf(session.snapshot())).toBeUndefined()
+})
+
+test('A4 answers that are not saved say so with the reason and a way to try again', async () => {
+  const { session } = await made(() => new RequestRefused(403, 'the start was refused', []))
+  expect(troubleOf(session.snapshot())).toBeUndefined()
+  session.set('title', 'Radar')
+  await session.settle()
+  expect(troubleOf(session.snapshot())).toEqual({
+    title: 'Your last answers are not saved',
+    text: 'The start was refused. They stay on this page until they are saved.',
+    again: true,
+  })
 })
