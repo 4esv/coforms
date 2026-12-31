@@ -272,6 +272,14 @@ test('#318 a person who comes back early ends it: the tasks are theirs, the deci
   expect(at.post(OKAFOR, 'config.absence.changed@1', end)).toMatchObject({ status: 409 })
 })
 
+test('AS-8 the API and the command take today for a day of an absence, as they say', () => {
+  const at = world(formOf({ targets: [{ user: OKAFOR }] }, { targets: [{ user: OKAFOR }] }))
+  const set = at.away(OKAFOR, LIN, { from: 'today', until: 'today' }) as Event
+  expect(set).toMatchObject({ type: 'config.absence.changed@1', payload: { from: NOON } })
+  // Another distance is not a day that the API describes.
+  expect(at.away(OKAFOR, LIN, { from: 'today', until: 'tomorrow' })).toMatchObject({ status: 400 })
+})
+
 test('#318 a stand-in has no stand-in of their own (S21)', () => {
   const at = world(PLAIN)
   at.away(OKAFOR, LIN)

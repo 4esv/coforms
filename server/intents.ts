@@ -645,7 +645,8 @@ function actedOn(context: IntentContext, instance: ProjectedInstance): Projected
     : withStanding(instance, instance.flow, published.definition, standingFor(context))
 }
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/
+/** A day of the calendar, or the word that the API and the CLI take for the present one. */
+const DAY = /^(\d{4}-\d{2}-\d{2}|today)$/
 
 /**
  * Set, change or end an absence through the engine (S21, AS-8, I14). The client
@@ -671,7 +672,7 @@ function absenceOperation(context: IntentContext, body: Record<string, unknown>)
   for (const [name, value] of Object.entries(days)) {
     const day = typeof value === 'string' && DAY.test(value) ? readDay(value, now, zone) : undefined
     if (value !== undefined && day === undefined) {
-      return { status: 400, error: `${name} is a day, as 2026-07-14` }
+      return { status: 400, error: `${name} is a day, as 2026-07-14, or today` }
     }
   }
   const first = typeof days.from === 'string' ? readDay(days.from, now, zone) : undefined

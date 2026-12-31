@@ -28,6 +28,7 @@ Somebody who used 0.1.0 meets a new product on the same engine. The interface is
 - The demo organization shows every day a purchase that waits for several offices and one that a stand-in approved with what an agent prepared. On a Friday or a weekend one of them was missing (#295, DE-4, WF-6, AS-8).
 - Every page of a demo server says that it is an evaluation and that anyone who can open it can act as anyone in it. The page that lists the people says it too (#291, ID-7).
 - The board of a form says the median time of each step beside the number that waits there, on a phone too. The median covers every request that you may read and that left the step; under five of them the board says that there are too few (#292, VT-7).
+- `coforms away set --from today` works, and the API takes `today` for a day of an absence, as both say. The server refused the word (AS-8).
 - `deploy/compose.yaml` hands every setting to the containers that the deployment page names: the limits of sessions, files, agents and absences, and the interval of the directory sync. Before, `COFORMS_AGENTS=false` in the environment of Compose changed nothing (DE-2, AG-1).
 - `make init` builds the interface before it serves. In a fresh checkout the page of the server said "The interface is not built" (DE-1).
 - `coforms flow validate` and `POST /api/v1/flows/{slug}/check` warn with `requester-may-approve` when the only people who approve a request are the requester or somebody that the requester chooses. It is a warning, and the form can be published as before (#316, DF-1, AS-1).
