@@ -99,8 +99,8 @@ A dry run prints each step with its target and the people it gives, or why it is
 ```text
 $ coforms flow dry-run travel-authorization --data small.json
 travel-authorization draft, as Eric Halvorsen
-  request                starter             Eric Halvorsen
-  manager_approval       manager-of:starter  Laura Jennings
+  request                starter                Eric Halvorsen
+  manager_approval       manager-of:starter     Laura Jennings
   export_control_review  skipped when region != "International"
   cost_review            skipped when total <= 2500
 email: assignment to Laura Jennings (manager_approval)

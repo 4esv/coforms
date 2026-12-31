@@ -98,7 +98,7 @@ $ coforms flow dry-run time-off --data week.json --as "Christopher Dunn"
 time-off draft, as Christopher Dunn
   request  starter             Christopher Dunn
   manager  manager-of:starter  Rajesh Iyer
-  office   team:facilities     Kofi Mensah, Tomasz Zielinski
+  office   team:facilities     Denise Holloway, Gary Petersen, Carlos Mendoza
 email: assignment to Rajesh Iyer (manager)
 ```
 

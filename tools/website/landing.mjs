@@ -264,7 +264,7 @@ ${stops(route)}
 <p class="heard" role="status" id="heard">${escapeHtml(route.summaryOf(route.FIRST_TRIP))}</p>
 <div class="under">
 <p class="acts"><a class="button first" href="${demo()}">Open the demo</a><a class="button" href="${to('docs/first-form/')}">Build your first form</a></p>
-<p class="small">On your own server.<br>People and AI agents work under the same rules.</p>
+<p class="small">On your own server.<br>The server checks people and AI agents alike.</p>
 <button type="button" class="pause" id="pause" hidden>Pause</button>
 </div>
 </div></section>
