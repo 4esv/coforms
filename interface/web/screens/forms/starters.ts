@@ -286,6 +286,18 @@ export function slugOf(title: string, taken: readonly string[] = []): string {
   return `${slug}-${number}`
 }
 
+/** What is wrong with an address, in words. A title in another script gives none, so `tried` asks for it. */
+export const addressProblem = (
+  slug: string,
+  taken: readonly string[],
+  tried: boolean
+): string | undefined =>
+  taken.includes(slug)
+    ? 'An existing form uses this address.'
+    : slug === '' && tried
+      ? 'Write an address in letters from a to z or in numbers.'
+      : undefined
+
 export interface FlowFile {
   readonly slug: string
   readonly title: string

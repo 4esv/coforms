@@ -189,7 +189,7 @@ function Loaded(
       return refused === undefined ? undefined : plain(refused)
     },
   }
-  const decision = useDecision(view, row, intent.act)
+  const decision = useDecision(view, row, intent.act, reads.form?.definition)
   // A step that was the reader's turn, and that somebody else ended while it stood open here.
   const turn = useRef<{ readonly step: string; readonly parts: readonly string[] } | undefined>(
     undefined

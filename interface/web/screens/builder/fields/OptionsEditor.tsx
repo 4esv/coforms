@@ -18,11 +18,13 @@ import { count } from '../../../lib/words.js'
 import { PlusIcon, TrashIcon } from '../../../ui/icons.js'
 import css from './fields.module.css'
 import { LiveText } from './LiveText.js'
-import { linesOf, pasteOptions } from './options.js'
+import { linesOf, optionRenamed, pasteOptions } from './options.js'
 
 export function OptionsEditor(props: {
   readonly options: readonly string[]
   readonly onChange: (options: readonly string[]) => void
+  /** A person left a row whose option has another name now. */
+  readonly onRename?: (from: string, to: string) => void
   readonly isDisabled?: boolean
 }): ReactNode {
   const { options, onChange, isDisabled = false } = props
@@ -30,6 +32,8 @@ export function OptionsEditor(props: {
   // The draft keeps no empty option, so a row that is being written lives here.
   const [rows, setRows] = useState<readonly string[]>(options)
   const list = useRef<HTMLDivElement>(null)
+  // What the row said, and the list it stood in, when the person came to it.
+  const began = useRef<{ readonly row: string; readonly options: readonly string[] }>(undefined)
   const [focus, setFocus] = useState<number | undefined>(undefined)
   const given = options.join('\n')
   const held = rows
@@ -90,6 +94,18 @@ export function OptionsEditor(props: {
                 ? { status: { type: 'warning' as const, message: 'This option is there already.' } }
                 : {})}
               onChange={(next) => write(rows.map((held, index) => (index === at ? next : held)))}
+              onFocus={() => {
+                began.current = { row: row.trim(), options }
+              }}
+              onBlur={() => {
+                const { current: from } = began
+                began.current = undefined
+                if (
+                  from !== undefined &&
+                  optionRenamed(from.options, options, from.row, row.trim())
+                )
+                  props.onRename?.(from.row, row.trim())
+              }}
               onPaste={(event: ClipboardEvent<HTMLInputElement>) => {
                 const lines = linesOf(event.clipboardData.getData('text/plain'))
                 if (lines.length < 2) return

@@ -12,6 +12,7 @@ import { fieldLabels, fieldName, stepName, stepOf } from '../../../../app/builde
 import {
   type BuilderControl,
   type BuilderField,
+  type BuilderModel,
   type BuilderRule,
   CHOICE_CONTROLS,
   decidesTogether,
@@ -29,7 +30,7 @@ import { CopyIcon, PlusIcon, TrashIcon } from '../../../ui/icons.js'
 import { Changed, ConflictBox, Inspector, InspectorGroup } from '../frame/parts.js'
 import { useBuilder } from '../state/builder.js'
 import { CONTROL_NAMES, CONTROLS } from '../state/controls.js'
-import { placeOf, ruleSentence } from '../state/places.js'
+import { placeOf } from '../state/places.js'
 import { fieldsInSection, inOrder, sectionName, sectionTarget } from '../state/sections.js'
 import {
   type Access,
@@ -43,11 +44,15 @@ import {
   showEarlier,
   usesOf,
 } from '../state/shared.js'
-import { ConditionEditor, firstCondition } from './ConditionEditor.js'
+import { ConditionEditor } from './ConditionEditor.js'
 import { useFieldsTab } from './commands.js'
 import css from './fields.module.css'
+import { hiddenLater } from './follow.js'
 import { LiveText } from './LiveText.js'
 import { OptionsEditor } from './OptionsEditor.js'
+import { renameOption } from './options.js'
+import { firstRow, unrowed } from './rows.js'
+import { drawnRule, hidesNothing, ruleWords, writtenRule } from './rules.js'
 
 /** The inspector of what is selected now. */
 export function FieldsInspector(): ReactNode {
@@ -222,6 +227,12 @@ function FieldInspector({ field }: { readonly field: BuilderField }): ReactNode 
                 held.options = options.length === 1 ? `${options[0]}\n` : options.join('\n')
               })
             }
+            {...(may.build
+              ? {
+                  onRename: (from: string, to: string) =>
+                    edit(`${place}/options`, (held) => renameOption(held, field.key, from, to)),
+                }
+              : {})}
           />
         </InspectorGroup>
       ) : null}
@@ -260,7 +271,7 @@ function FieldInspector({ field }: { readonly field: BuilderField }): ReactNode 
         </InspectorGroup>
       ) : null}
       <Rules target={field.key} rules={rules} place={place} isSection={false} />
-      <InspectorGroup title="Steps" summary={stepsSummary(model.steps.length)}>
+      <InspectorGroup title="Steps" summary={stepsSummary(model, field.key)}>
         <AccessTable field={field} />
       </InspectorGroup>
       {uses.length === 0 ? null : (
@@ -302,7 +313,11 @@ function currencies(): readonly { readonly value: string; readonly label: string
 /** `Intl` still lists the currencies of the past, with their years. */
 const RETIRED = /\d{4}/
 
-const stepsSummary = (steps: number): string => (steps === 1 ? '1 step' : `${steps} steps`)
+/** Who does not get to see an answer is the one thing about its steps that surprises people. */
+function stepsSummary(model: BuilderModel, key: string): string {
+  const hidden = hiddenLater(model, key)
+  return hidden === 0 ? count(model.steps.length, 'step') : `Not shown in ${count(hidden, 'step')}`
+}
 
 /** The type of a field. A change says what it does to answers. */
 function TypeSelector(props: {
@@ -410,7 +425,7 @@ function Rules(props: {
   readonly isSection: boolean
 }): ReactNode {
   const { target, rules, place, isSection } = props
-  const { step, model, may, edit } = useBuilder()
+  const { step, model, may, edit, say } = useBuilder()
   const [open, setOpen] = useState<number | undefined>(undefined)
   const labels = fieldLabels(model)
   const nameOfSection = (key: string): string =>
@@ -420,7 +435,18 @@ function Rules(props: {
       const own = stepOf(held, step.key)
       if (own !== undefined) own.rules = act(own.rules) ?? own.rules
     })
+  const index = model.steps.indexOf(step)
+  const start = firstRow(model, index, isSection ? undefined : target)
   const effects = EFFECTS.filter((entry) => isSection || entry.value !== 'collapse')
+  /** Change what one rule does or when, in the words that the person sees. */
+  const redraw = (name: string, at: number, part: Partial<ReturnType<typeof drawnRule>>): void =>
+    edit(`${place}/rules/${name}`, (held) => {
+      const own = stepOf(held, step.key)
+      const rule = own?.rules[at]
+      if (own === undefined || rule === undefined) return
+      const { effect, when } = { ...drawnRule(rule), ...part }
+      Object.assign(rule, writtenRule(own, rule.targets, effect, when))
+    })
   return (
     <InspectorGroup
       title="Conditions"
@@ -429,6 +455,7 @@ function Rules(props: {
     >
       {rules.map((rule) => {
         const at = step.rules.indexOf(rule)
+        const shown = drawnRule(rule)
         const others = splitList(rule.targets).filter((entry) => entry !== target)
         return (
           <div key={at} className={css.ruleBox} data-rule={at}>
@@ -440,15 +467,9 @@ function Rules(props: {
                     isLabelHidden
                     size="sm"
                     isDisabled={!may.build}
-                    value={rule.effect}
+                    value={shown.effect}
                     options={effects.map((entry) => ({ ...entry }))}
-                    onChange={(effect) =>
-                      change('effect', (list) => {
-                        const held = list[at]
-                        if (held !== undefined) held.effect = effect as RuleEffect
-                        return list
-                      })
-                    }
+                    onChange={(effect) => redraw('effect', at, { effect: effect as RuleEffect })}
                   />
                   <Button
                     label="Done"
@@ -458,23 +479,30 @@ function Rules(props: {
                   />
                 </div>
                 <ConditionEditor
-                  condition={rule.when}
+                  condition={shown.when}
                   model={model}
+                  index={index}
+                  {...(isSection ? {} : { about: target })}
                   isDisabled={!may.build}
-                  onChange={(when) =>
-                    change('when', (list) => {
-                      const held = list[at]
-                      if (held !== undefined) held.when = when
-                      return list
-                    })
-                  }
+                  onChange={(when) => redraw('when', at, { when })}
                 />
               </>
             ) : (
               <button type="button" className={css.ruleWords} onClick={() => setOpen(at)}>
-                {ruleSentence(model, rule)}
+                {ruleWords(model, step, rule)}
               </button>
             )}
+            {hidesNothing(step, rule) && may.build ? (
+              <span>
+                <Button
+                  label="Hide it otherwise"
+                  size="sm"
+                  variant="secondary"
+                  data-hide-otherwise=""
+                  onClick={() => redraw('effect', at, {})}
+                />
+              </span>
+            ) : null}
             {others.length === 0 ? null : (
               <p className={css.count}>
                 Also for{' '}
@@ -503,6 +531,7 @@ function Rules(props: {
                         return others.length === 0 ? [] : [{ ...held, targets: others.join(', ') }]
                       })
                     )
+                    say('Condition removed', { undo: true })
                   }}
                 />
               </span>
@@ -510,7 +539,11 @@ function Rules(props: {
           </div>
         )
       })}
-      {may.build ? (
+      {start === undefined && rules.length === 0 ? (
+        <p className={css.sentence} data-no-condition="">
+          A condition reads the answer to another field. This step has none to read.
+        </p>
+      ) : may.build && start !== undefined ? (
         <span>
           <Button
             label="Add condition"
@@ -522,7 +555,10 @@ function Rules(props: {
               setOpen(step.rules.length)
               change('add', (list) => [
                 ...list,
-                { when: firstCondition(model, target), effect: 'show', targets: target },
+                {
+                  ...writtenRule(step, target, 'show', unrowed(start)),
+                  targets: target,
+                },
               ])
             }}
           />

@@ -33,8 +33,10 @@ import {
   renamePart,
   uniteStep,
 } from '../../../../app/builder/parts.js'
+import { count } from '../../../lib/words.js'
 import { PlusIcon } from '../../../ui/icons.js'
 import { useName } from '../fields/LiveText.js'
+import { useBuilder } from '../state/builder.js'
 import { type LabelledFields, partFacts, targetsOf } from './facts.js'
 import type { People } from './problems.js'
 import { ApprovalsField, AssigneeField, Length, Now, SkipField } from './StepControls.js'
@@ -53,6 +55,7 @@ interface PartsProps {
 /** Who acts on a step: people, or parts that each have their own. */
 export function WhoDecides(props: PartsProps): ReactNode {
   const { step, locked, people, edit } = props
+  const builder = useBuilder()
   const divided = step.parts.length > 0
   return (
     <>
@@ -62,12 +65,15 @@ export function WhoDecides(props: PartsProps): ReactNode {
         size="sm"
         isDisabled={locked}
         value={divided ? 'parts' : 'people'}
-        onChange={(next: string) =>
+        onChange={(next: string) => {
           edit('parts', (held) => {
             if (next === 'parts') divideStep(held)
             else uniteStep(held)
           })
-        }
+          // The names, conditions and times of the parts went with one press.
+          if (next !== 'parts')
+            builder.say(`${count(step.parts.length, 'part')} are one group now`, { undo: true })
+        }}
         data-who-decides=""
       >
         <RadioListItem
@@ -182,6 +188,7 @@ function PartMenu(props: {
   readonly onMoved: () => void
 }): ReactNode {
   const { step, part, at, edit } = props
+  const builder = useBuilder()
   const move = (by: -1 | 1): void => {
     edit('parts', (held) => movePart(held, part.key, by))
     props.onMoved()
@@ -209,7 +216,10 @@ function PartMenu(props: {
       <DropdownMenuItem
         label={step.parts.length === 2 ? 'Remove, and keep one group' : 'Remove part'}
         variant="destructive"
-        onClick={() => edit('parts', (held) => removePart(held, part.key))}
+        onClick={() => {
+          edit('parts', (held) => removePart(held, part.key))
+          builder.say(`${nameOfPart(part)} removed`, { undo: true })
+        }}
       />
     </DropdownMenu>
   )

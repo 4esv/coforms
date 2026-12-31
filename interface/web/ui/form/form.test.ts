@@ -187,6 +187,21 @@ test('a submit answers for each field that a rule reads', () => {
   expect(readByRules(definition, 'request').toSorted()).toEqual(['region', 'total'])
 })
 
+test('FM-2 a submit answers for a field that a rule of a later step reads', () => {
+  // The engine refuses a decision whose rule reads an answer that nobody gave or left empty.
+  const steps = [
+    { key: 'request', fields: [{ key: 'project', control: 'text' }] },
+    {
+      key: 'review',
+      fields: [{ key: 'risk', control: 'text' }],
+      editable: ['risk'],
+      rules: [{ when: { '!!': [{ var: 'project' }] }, effect: 'require', targets: ['risk'] }],
+    },
+  ]
+  expect(readByRules({ steps }, 'request')).toEqual(['project'])
+  expect(readByRules({ steps }, 'review')).toEqual([])
+})
+
 test('#317 a submit says nothing about a field that a later step fills in', () => {
   const steps = [
     { key: 'request', fields: [{ key: 'total', control: 'number' }] },

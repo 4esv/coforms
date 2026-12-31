@@ -407,8 +407,9 @@ export function variablesOf(expression: unknown): readonly string[] {
 
 /**
  * The fields of the request form that a rule or a route reads, so that a submit
- * can say "no answer" for them. A route reads fields of later steps too, and
- * the engine takes no word about those from this step (FM-3).
+ * can say "no answer" for them. The rules of a later step count: it refuses a
+ * decision when they read an answer that nobody gave. A route reads fields of
+ * later steps too, and the engine takes no word about those from this step (FM-3).
  */
 export function readByRules(definition: Json, stepKey: string): readonly string[] {
   const step = stepsOf(definition).find((entry) => entry.key === stepKey)
@@ -418,9 +419,30 @@ export function readByRules(definition: Json, stepKey: string): readonly string[
     )
   )
   const found = stepsOf(definition).flatMap((entry) => [
-    ...(entry === step ? records(entry.rules).flatMap((rule) => variablesOf(rule.when)) : []),
+    ...records(entry.rules).flatMap((rule) => variablesOf(rule.when)),
     ...variablesOf(entry.skipWhen),
     ...records(entry.parts).flatMap((part) => variablesOf(part.skipWhen)),
   ])
   return [...new Set(found)].filter((key) => own.has(key))
+}
+
+/**
+ * The answers that a decision carries. One that a rule reads goes along also
+ * when nobody gave it, as "no answer": without it the engine refuses the rule (FM-2).
+ */
+export function carriedAnswers(
+  fields: readonly { readonly key: string; readonly control: string }[],
+  values: Readonly<Record<string, JsonValue | undefined>>,
+  typed: Readonly<Record<string, JsonValue | undefined>>,
+  ruled: readonly string[]
+): Readonly<Record<string, JsonValue>> {
+  return Object.fromEntries(
+    fields.flatMap(({ key, control }) => {
+      if (control === 'static') return []
+      // A signature that the engine holds is no value of the form (FM-8).
+      if (control === 'signature' && !Object.hasOwn(typed, key)) return []
+      const value = values[key] ?? (ruled.includes(key) ? null : values[key])
+      return value === undefined ? [] : [[key, value]]
+    })
+  )
 }

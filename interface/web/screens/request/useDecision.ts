@@ -14,6 +14,7 @@ import { type Act, INTENT, type Intent } from '../../lib/intents.js'
 import { type MyPart, partsOf } from '../../lib/parts.js'
 import { useSession } from '../../lib/session.js'
 import { refuses, returns } from '../../lib/words.js'
+import { carriedAnswers, readByRules } from '../../ui/form/model.js'
 
 export interface Decision {
   /** The reader may answer the open step now, held or free. */
@@ -85,7 +86,8 @@ function wantedOf(field: FormField): string {
 export function useDecision(
   view: InstanceView,
   row: RequestRow | undefined,
-  act: Act['act']
+  act: Act['act'],
+  definition?: Readonly<Record<string, unknown>>
 ): Decision {
   const { me } = useSession()
   const step = view.status.currentStep ?? ''
@@ -252,16 +254,8 @@ export function useDecision(
           })
         )
       }
-      const answers = Object.fromEntries(
-        fields.flatMap((field) => {
-          const value = values[field.key]
-          // A signature that the engine holds is no value of the form (FM-8).
-          const kept = field.control === 'signature' && !Object.hasOwn(typed, field.key)
-          return value === undefined || kept || field.control === 'static'
-            ? []
-            : [[field.key, value]]
-        })
-      )
+      const ruled = definition === undefined ? [] : readByRules(definition, step)
+      const answers = carriedAnswers(fields, values, typed, ruled)
       return sent(
         await act(...claiming(), {
           type: INTENT.completed,

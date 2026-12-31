@@ -16,7 +16,6 @@ import {
   type BuilderField,
   type BuilderModel,
   CHOICE_CONTROLS,
-  type CompareOp,
   type Condition,
   conditionOf,
   type Literal,
@@ -27,85 +26,42 @@ import { PlusIcon, TrashIcon } from '../../../ui/icons.js'
 import { conditionSentence } from '../state/places.js'
 import css from './fields.module.css'
 import { LiveText } from './LiveText.js'
-
-type Compare = Extract<Condition, { kind: 'compare' }>
-
-const OP_WORDS: Readonly<Record<CompareOp, string>> = {
-  '==': 'is',
-  '!=': 'is not',
-  '>': 'is more than',
-  '>=': 'is at least',
-  '<': 'is less than',
-  '<=': 'is at most',
-  in: 'is one of',
-}
-const DATE_WORDS: Partial<Record<CompareOp, string>> = {
-  '>': 'is after',
-  '>=': 'is on or after',
-  '<': 'is before',
-  '<=': 'is on or before',
-}
-
-/** The comparisons that make sense for a field. */
-function opsOf(field: BuilderField | undefined): readonly CompareOp[] {
-  const control = field?.control
-  if (control === 'checkbox' || control === 'yes-no') return ['==']
-  if (control === 'number' || control === 'money' || control === 'date')
-    return ['==', '!=', '>', '>=', '<', '<=']
-  if (control !== undefined && CHOICE_CONTROLS.has(control)) return ['==', '!=', 'in']
-  return ['==', '!=']
-}
-
-/** The value that a new comparison with a field starts with. */
-function firstValue(field: BuilderField | undefined): Literal {
-  if (field === undefined) return ''
-  if (field.control === 'checkbox') return true
-  if (field.control === 'yes-no') return 'yes'
-  if (field.control === 'number' || field.control === 'money') return 0
-  return CHOICE_CONTROLS.has(field.control) ? (optionList(field)[0] ?? '') : ''
-}
-
-/** The fields that a condition can read, each once, in the order of the form. */
-export function readable(model: BuilderModel): readonly BuilderField[] {
-  const found = new Map<string, BuilderField>()
-  for (const step of model.steps) {
-    for (const field of step.fields) {
-      if (['static', 'signature', 'file', 'repeating'].includes(field.control)) continue
-      if (!found.has(field.key)) found.set(field.key, field)
-    }
-  }
-  return [...found.values()]
-}
-
-/** The first comparison that a new condition offers. */
-export function firstCondition(model: BuilderModel, without?: string): Condition {
-  const others = readable(model).filter((entry) => entry.key !== without)
-  // A choice has a value to start with; a text would compare with nothing.
-  const field = others.find((entry) => firstValue(entry) !== '') ?? others[0]
-  return { kind: 'compare', op: '==', left: field?.key ?? 'context.step', right: firstValue(field) }
-}
+import {
+  asksForAnswer,
+  firstRow,
+  firstValue,
+  opsOf,
+  type Row,
+  type RowOp,
+  readableIn,
+  rowOn,
+  rowsOf,
+  unrowed,
+  wordsOfOp,
+} from './rows.js'
 
 export function ConditionEditor(props: {
   readonly condition: Condition
   readonly model: BuilderModel
+  /** The place of the step: a condition reads what was asked by then. */
+  readonly index: number
+  /** The field that the condition is about, which it does not read. */
+  readonly about?: string
   readonly onChange: (condition: Condition) => void
   readonly isDisabled?: boolean
 }): ReactNode {
-  const { condition, model, onChange, isDisabled = false } = props
+  const { condition, model, index: at, onChange, isDisabled = false } = props
+  const fields = readableIn(model, at, props.about)
   const [json, setJson] = useState<string | undefined>(undefined)
   const [wrong, setWrong] = useState(false)
-  const rows =
-    condition.kind === 'compare'
-      ? [condition]
-      : condition.kind === 'group' && condition.items.every((item) => item.kind === 'compare')
-        ? (condition.items as readonly Compare[])
-        : undefined
+  const rows = rowsOf(condition)
   const joined = condition.kind === 'group' ? condition.op : 'and'
-  const write = (next: readonly Compare[], op: 'and' | 'or' = joined): void => {
+  const write = (next: readonly Row[], op: 'and' | 'or' = joined): void => {
     const [only] = next
     if (only === undefined) return
-    onChange(next.length === 1 ? only : { kind: 'group', op, items: [...next] })
+    onChange(next.length === 1 ? unrowed(only) : { kind: 'group', op, items: next.map(unrowed) })
   }
+  const more = firstRow(model, at, props.about)
   if (json !== undefined) {
     return (
       <div className={css.condition}>
@@ -166,6 +122,7 @@ export function ConditionEditor(props: {
               key={index}
               row={row}
               model={model}
+              fields={fields}
               isDisabled={isDisabled}
               onChange={(next) => write(rows.map((held, at) => (at === index ? next : held)))}
               {...(rows.length > 1
@@ -177,13 +134,13 @@ export function ConditionEditor(props: {
       )}
       {isDisabled ? null : (
         <div className={css.conditionEnd}>
-          {rows === undefined ? null : (
+          {rows === undefined || more === undefined ? null : (
             <Button
               label="Add comparison"
               size="sm"
               variant="ghost"
               icon={<Icon icon={PlusIcon} size="sm" />}
-              onClick={() => write([...rows, firstCondition(model) as Compare])}
+              onClick={() => write([...rows, more])}
             />
           )}
           <Button
@@ -199,19 +156,20 @@ export function ConditionEditor(props: {
 }
 
 function CompareRow(props: {
-  readonly row: Compare
+  readonly row: Row
   readonly model: BuilderModel
-  readonly onChange: (next: Compare) => void
+  readonly fields: readonly BuilderField[]
+  readonly onChange: (next: Row) => void
   readonly onRemove?: () => void
   readonly isDisabled: boolean
 }): ReactNode {
-  const { row, model, onChange, isDisabled } = props
-  const fields = readable(model)
+  const { row, model, fields, onChange, isDisabled } = props
   const field = fields.find((entry) => entry.key === row.left)
-  const ops = opsOf(field)
-  const words = (op: CompareOp): string =>
-    (field?.control === 'date' ? DATE_WORDS[op] : undefined) ?? OP_WORDS[op]
+  const ops = opsOf(field).map(([op]) => op)
   const known = field !== undefined || row.left.startsWith('context.')
+  const later = model.steps
+    .flatMap((step) => step.fields)
+    .find((entry) => entry.key === row.left && field === undefined)
   return (
     <div className={css.compare}>
       <Selector
@@ -225,21 +183,33 @@ function CompareRow(props: {
         value={row.left === '' ? undefined : row.left}
         {...(known
           ? {}
-          : { status: { type: 'error' as const, message: 'This field does not exist.' } })}
+          : {
+              status: {
+                type: 'error' as const,
+                message:
+                  later === undefined
+                    ? 'This field does not exist.'
+                    : 'It is asked later than here.',
+              },
+            })}
         options={[
           ...fields.map((entry) => ({ value: entry.key, label: fieldName(entry) })),
-          { value: 'context.step', label: 'The open step' },
-          ...(known ? [] : [{ value: row.left, label: row.left }]),
+          // The step is the same for every rule here, so only a condition that reads it offers it.
+          ...(row.left === 'context.step'
+            ? [{ value: 'context.step', label: 'The open step' }]
+            : []),
+          ...(known
+            ? []
+            : [{ value: row.left, label: later === undefined ? row.left : fieldName(later) }]),
         ]}
         onChange={(left) => {
           if (left === null) return
           const next = fields.find((entry) => entry.key === left)
-          onChange({
-            kind: 'compare',
-            left,
-            op: opsOf(next).includes(row.op) && row.op !== 'in' ? row.op : '==',
-            right: left === 'context.step' ? (model.steps[0]?.key ?? '') : firstValue(next),
-          })
+          if (next === undefined) return
+          const fresh = rowOn(next)
+          const op =
+            opsOf(next).some(([held]) => held === row.op) && row.op !== 'in' ? row.op : fresh.op
+          onChange({ left, op, right: asksForAnswer(op) ? '' : fresh.right })
         }}
       />
       <div className={css.compareValue}>
@@ -249,28 +219,29 @@ function CompareRow(props: {
           size="sm"
           isDisabled={isDisabled}
           value={row.op}
-          options={[...new Set([...ops, row.op])].map((op) => ({ value: op, label: words(op) }))}
+          options={[...new Set([...ops, row.op])].map((op) => ({
+            value: op,
+            label: wordsOfOp(op, field),
+          }))}
           onChange={(value) => {
-            const op = value as CompareOp
-            const right =
-              op === 'in'
-                ? Array.isArray(row.right)
-                  ? row.right
-                  : [row.right as string]
-                : Array.isArray(row.right)
-                  ? (row.right[0] ?? '')
-                  : row.right
-            onChange({ ...row, op, right })
+            const op = value as RowOp
+            // "Is answered" has no value, so a comparison after it starts with one.
+            const held = asksForAnswer(row.op) ? firstValue(field) : row.right
+            const one = Array.isArray(held) ? (held[0] ?? '') : held
+            const many = Array.isArray(held) ? held : [held as string]
+            onChange({ ...row, op, right: asksForAnswer(op) ? '' : op === 'in' ? many : one })
           }}
         />
         <div className={css.grow}>
-          <ValueInput
-            row={row}
-            field={field}
-            model={model}
-            isDisabled={isDisabled}
-            onChange={onChange}
-          />
+          {asksForAnswer(row.op) ? null : (
+            <ValueInput
+              row={row}
+              field={field}
+              model={model}
+              isDisabled={isDisabled}
+              onChange={onChange}
+            />
+          )}
         </div>
         {props.onRemove === undefined || isDisabled ? null : (
           <IconButton
@@ -287,10 +258,10 @@ function CompareRow(props: {
 }
 
 function ValueInput(props: {
-  readonly row: Compare
+  readonly row: Row
   readonly field: BuilderField | undefined
   readonly model: BuilderModel
-  readonly onChange: (next: Compare) => void
+  readonly onChange: (next: Row) => void
   readonly isDisabled: boolean
 }): ReactNode {
   const { row, field, onChange } = props

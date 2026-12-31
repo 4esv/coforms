@@ -2,7 +2,13 @@
 // new step is one that works at once: it shows what was asked so far, changes
 // none of it, has somebody to decide, and a rejection ends the request.
 
-import { freshStepKey, keyFrom, stepName } from '../../../../app/builder/edits.js'
+import {
+  freshStepKey,
+  keyFrom,
+  removeStep,
+  stepName,
+  stepOf,
+} from '../../../../app/builder/edits.js'
 import {
   type BuilderModel,
   type BuilderStep,
@@ -11,6 +17,7 @@ import {
   type Transition,
   writeStep,
 } from '../../../../app/builder/model.js'
+import { accessOf, dropField, homeOf } from '../state/shared.js'
 import { SEND_BACK, wayOf } from './facts.js'
 
 type Raw = Record<string, unknown>
@@ -66,6 +73,26 @@ export function addStepAt(model: BuilderModel, at: number, name: string, token?:
   if (step.fields.length > 0) step.editable = NOTHING
   model.steps.splice(Math.max(1, at), 0, step)
   return key
+}
+
+/**
+ * Take a step away, and with it the fields that only it asks: the later steps
+ * would go on showing them and nobody could fill them in. One that a later
+ * step can change stays there. Returns how many fields went.
+ */
+export function removeWithFields(model: BuilderModel, key: string): number {
+  const step = stepOf(model, key)
+  if (step === undefined || model.steps[0] === step) return 0
+  const later = model.steps.slice(model.steps.indexOf(step) + 1)
+  const gone = step.fields
+    .map((field) => field.key)
+    .filter(
+      (field) =>
+        homeOf(model, field) === step && !later.some((held) => accessOf(held, field) === 'edit')
+    )
+  for (const field of gone) dropField(model, key, field)
+  removeStep(model, key)
+  return gone.length
 }
 
 /** Where a control says that an outcome leads: `next`, `end:rejected` or `step:finance`. */

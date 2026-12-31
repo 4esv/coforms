@@ -23,6 +23,7 @@ import { NoAccess, Page, PageHeader } from '../../ui/page.js'
 import { createForm, useMayCreate } from './FormActions.js'
 import css from './forms.module.css'
 import {
+  addressProblem,
   definitionOf,
   type FlowFile,
   readFlowFile,
@@ -71,7 +72,8 @@ function NewForm(): ReactNode {
   const definition =
     choice === 'file' ? file?.definition : definitionOf(choice, { me: me.id, second, third, team })
   const slug = address ?? slugOf(title, taken)
-  const used = taken.includes(slug)
+  // Without a title the title is what is missing.
+  const wrongAddress = addressProblem(slug, taken, tried && title.trim() !== '')
   const wrongLevels = choice === 'levels' && third <= second
 
   const nameTarget = (target: Readonly<Record<string, unknown>>): string => {
@@ -97,7 +99,7 @@ function NewForm(): ReactNode {
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault()
     setTried(true)
-    if (running || title.trim() === '' || slug === '' || used || wrongLevels) return
+    if (running || title.trim() === '' || slug === '' || taken.includes(slug) || wrongLevels) return
     if (definition === undefined) return
     setRunning(true)
     setProblem(undefined)
@@ -127,14 +129,9 @@ function NewForm(): ReactNode {
             value={slug}
             onChange={(value) => setAddress(slugOf(value) + (/[-\s]$/.test(value) ? '-' : ''))}
             isRequired
-            {...(used
-              ? {
-                  status: {
-                    type: 'error' as const,
-                    message: 'An existing form uses this address.',
-                  },
-                }
-              : {})}
+            {...(wrongAddress === undefined
+              ? {}
+              : { status: { type: 'error' as const, message: wrongAddress } })}
           />
           <RadioList
             label="Start from"
