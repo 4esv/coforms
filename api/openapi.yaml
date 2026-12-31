@@ -7620,7 +7620,7 @@ components:
           additionalProperties: true
         cases:
           type: object
-          description: Its test cases, as a case file holds them (`schemas/cases/v1.json`), at most 100.
+          description: Its test cases, as a case file holds them (`schemas/cases/v1.json`), at most 100. They run for 5 seconds at most, and a problem at `/cases` says how many did not run.
           additionalProperties: true
     FlowCheck:
       type: object
