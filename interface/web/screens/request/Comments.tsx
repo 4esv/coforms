@@ -21,6 +21,7 @@ import { LockIcon } from '../../ui/icons.js'
 import { ErrorState, TextSkeleton } from '../../ui/page.js'
 import { Face, Person, useNow, When } from '../../ui/status.js'
 import css from './request.module.css'
+import { mentionNews } from './sentences.js'
 
 export function Comments(props: {
   readonly instanceId: string
@@ -384,6 +385,9 @@ function Composer(props: {
           />
         </p>
       )}
+      <span className="sr-only" role="status">
+        {mentionNews(found, at)}
+      </span>
       {found.length === 0 || mention === undefined ? null : (
         <div
           className={css.mentions}

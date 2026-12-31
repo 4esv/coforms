@@ -67,3 +67,14 @@ export function eventWords(
     return `${words}${about}`
   return `${step === '' ? words : `${words} ${step}`}${place}`
 }
+
+/** The person that Enter would name in a comment, for who does not see the list. */
+export function mentionNews(
+  people: readonly { readonly displayName: string }[],
+  at: number
+): string {
+  const person = people[at]
+  return person === undefined
+    ? ''
+    : `${person.displayName}, ${at + 1} of ${people.length}. Press Enter to name them.`
+}
