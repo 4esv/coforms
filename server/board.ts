@@ -38,6 +38,7 @@ import {
 import { type ControlType, fieldsOf, type JsonValue } from '../engine/definition.js'
 import { valueCell } from '../engine/export.js'
 import { GRANT_CHANGE_TYPE } from '../engine/grants.js'
+import { amountOf } from '../engine/request.js'
 import type { TargetResolver } from '../engine/routing.js'
 import { foldedHolds, holdsTerms, searchTerms } from '../engine/search.js'
 import { withStanding } from '../engine/standing.js'
@@ -303,6 +304,7 @@ export async function listSubmissions(
     items: shown.map((row) => ({
       ...submissionOf(row, read, names.of, reader.timeZone),
       subject: requests.subjectFor(me, row.id),
+      ...amountFor(row, read, requests),
       ...lens?.more(row),
       ...(query.fields.length === 0
         ? {}
@@ -659,6 +661,16 @@ async function asShown(
     if (instance === undefined || !events.has(row.id)) return row
     return rowOf(instance, read, events, now, requests.valuesFor(read.reader, row.id))[0] ?? row
   })
+}
+
+/** What a row is worth, from the answers that the reader may see (FM-1, I8). */
+function amountFor(row: BoardRow, { versions, reader }: Readable, requests: RequestIndex) {
+  const version = versions.get(boardVersionKey(row.flow, row.definitionVersion))
+  const amount =
+    version === undefined
+      ? undefined
+      : amountOf(version.definition, requests.valuesFor(reader, row.id))
+  return amount === undefined ? {} : { amount }
 }
 
 /** One row as the API answers it: names beside the ids. */

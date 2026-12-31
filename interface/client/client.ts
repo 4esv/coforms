@@ -1586,12 +1586,23 @@ export interface SubmissionPart {
 }
 
 /**
+ * What a request is worth (FM-1, ADR 0033): the largest amount among the answers that the
+ * reader may see, because a total is never less than its parts (I8). Absent when the reader
+ * sees none.
+ */
+export interface RequestAmount {
+  readonly value: number
+  readonly currency?: string
+}
+
+/**
  * Where one submission stands (VT-7).
  */
 export interface Submission {
   readonly id: string
   readonly number: string
   readonly subject: string
+  readonly amount?: RequestAmount
   readonly flowSlug: string
   readonly flowTitle?: string
   readonly version: number
@@ -2208,6 +2219,7 @@ export interface InboxRequest {
   readonly id: string
   readonly number: string
   readonly subject: string
+  readonly amount?: RequestAmount
   readonly flowSlug: string
   readonly flowTitle?: string
   readonly version: number
