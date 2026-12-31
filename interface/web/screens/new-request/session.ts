@@ -13,7 +13,7 @@ import {
 } from '../../../client/client.js'
 import { type Problem, problemOf } from '../../lib/errors.js'
 import { INTENT } from '../../lib/intents.js'
-import { answered, readByRules, type Values } from '../../ui/form/model.js'
+import { answered, type Control, readByRules, type Values } from '../../ui/form/model.js'
 
 /** After the last key, how long before a change goes out. */
 export const PAUSE_MS = 800
@@ -27,6 +27,8 @@ export type SaveState =
   | { readonly kind: 'device' }
   | { readonly kind: 'failed'; readonly problem: Problem }
 
+type Unfinished = 'sending' | 'failed' | 'unreadable'
+
 export interface Snapshot {
   readonly values: Values
   readonly save: SaveState
@@ -38,8 +40,8 @@ export interface Snapshot {
   readonly submitWaits: boolean
   /** Answers that another tab or device changed, by key. */
   readonly elsewhere: Values | undefined
-  /** The files that are on their way or did not arrive, by field. */
-  readonly uploads: Readonly<Record<string, 'sending' | 'failed'>>
+  /** What stands in a field and is no answer: a file on its way or lost, a date or a number that nobody can read. */
+  readonly unfinished: Readonly<Record<string, Unfinished>>
   /** Why a submit that waited for the connection did not stand. */
   readonly notSubmitted: Problem | undefined
 }
@@ -63,24 +65,33 @@ export function troubleOf(
   }
 }
 
-/** Why a form may not go on: a file of one of these fields is not with the server. */
-export const uploadProblems = (
-  uploads: Snapshot['uploads'],
-  fields: readonly string[]
+const READ_AGAIN: Readonly<Partial<Record<Control, string>>> = {
+  date: 'This is not a date. Enter one such as 24 Dec 2026, or empty the field.',
+  repeating: 'A number in these rows cannot be read. Enter it again.',
+}
+const FILE_WAITS = {
+  sending: 'Wait until the file is uploaded.',
+  failed: 'This file was not uploaded. Try again or remove it.',
+}
+
+/** Why a form may not go on: what stands in one of these fields is no answer yet. */
+export const unfinishedProblems = (
+  unfinished: Snapshot['unfinished'],
+  fields: readonly { readonly key: string; readonly control: Control }[]
 ): Readonly<Record<string, string>> =>
   Object.fromEntries(
-    fields.flatMap((key) =>
-      uploads[key] === undefined
-        ? []
-        : [
-            [
-              key,
-              uploads[key] === 'sending'
-                ? 'Wait until the file is uploaded.'
-                : 'This file was not uploaded. Try again or remove it.',
-            ],
-          ]
-    )
+    fields.flatMap(({ key, control }) => {
+      const state = unfinished[key]
+      if (state === undefined) return []
+      if (state !== 'unreadable') return [[key, FILE_WAITS[state]]]
+      return [
+        [
+          key,
+          READ_AGAIN[control] ??
+            'This is not a number. Enter one such as 1250.50, or empty the field.',
+        ],
+      ]
+    })
   )
 
 /** The part of the synced store that a session uses (interface/app/sync.ts). */
@@ -133,7 +144,7 @@ export class DraftSession {
     errors: {},
     submitWaits: false,
     elsewhere: undefined,
-    uploads: {},
+    unfinished: {},
     notSubmitted: undefined,
   }
   /** What the server holds, as far as this session knows. */
@@ -227,11 +238,14 @@ export class DraftSession {
     this.#timer = setTimeout(() => void this.settle(), PAUSE_MS)
   }
 
-  /** How the file of a field stands. One that arrived or went away leaves no error behind. */
-  upload = (key: string, state: 'sending' | 'failed' | undefined): void => {
-    const { [key]: _, ...uploads } = this.#snapshot.uploads
+  /** Say that a field holds something unfinished. What is finished or gone leaves no error behind. */
+  hold = (key: string, state: Unfinished | undefined): void => {
+    const { [key]: _, ...unfinished } = this.#snapshot.unfinished
     const { [key]: __, ...errors } = this.#snapshot.errors
-    this.#change({ uploads: state === undefined ? uploads : { ...uploads, [key]: state }, errors })
+    this.#change({
+      unfinished: state === undefined ? unfinished : { ...unfinished, [key]: state },
+      errors,
+    })
   }
 
   /** Say what is wrong with one field, or that nothing is. */

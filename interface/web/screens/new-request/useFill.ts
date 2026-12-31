@@ -22,7 +22,13 @@ import {
 } from '../../ui/form/index.js'
 import type { Values } from '../../ui/form/model.js'
 import { onLeaving } from './leaving.js'
-import { type DraftSession, HANDLERS, type Snapshot, sessionOf, uploadProblems } from './session.js'
+import {
+  type DraftSession,
+  HANDLERS,
+  type Snapshot,
+  sessionOf,
+  unfinishedProblems,
+} from './session.js'
 
 export interface Fill {
   readonly session: DraftSession
@@ -102,12 +108,12 @@ export function useFill(props: {
     [state, session]
   )
   const check = useCallback((): boolean => {
-    const { values, uploads } = session.snapshot()
+    const { values, unfinished } = session.snapshot()
     const found = {
       ...checkForm(asks, values),
-      ...uploadProblems(
-        uploads,
-        asks.fields.filter((field) => field.editable).map((field) => field.key)
+      ...unfinishedProblems(
+        unfinished,
+        asks.fields.filter((field) => field.editable)
       ),
     }
     session.markAll(found)

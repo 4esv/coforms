@@ -45,6 +45,8 @@ export interface FormSectionsProps {
   readonly values: Values
   readonly onChange?: (key: string, value: JsonValue | undefined) => void
   readonly onLeave?: (key: string) => void
+  /** A field holds a date or a number that nobody can read, or no longer does. */
+  readonly onUnreadable?: (key: string, is: boolean) => void
   readonly errors?: Readonly<Record<string, string>>
   readonly saved?: Readonly<Record<string, SavedState>>
   readonly mode?: FieldMode
@@ -87,6 +89,7 @@ export function FormSections(props: FormSectionsProps): ReactNode {
             value={props.values[field.key] ?? field.value}
             onChange={(value) => props.onChange?.(field.key, value)}
             onBlur={() => props.onLeave?.(field.key)}
+            onUnreadable={(is) => props.onUnreadable?.(field.key, is)}
             error={errors[field.key]}
             saved={props.saved?.[field.key]}
             mode={props.mode ?? 'edit'}

@@ -10,7 +10,7 @@ import {
   PAUSE_MS,
   sessionOf,
   troubleOf,
-  uploadProblems,
+  unfinishedProblems,
 } from './session.js'
 
 const definition = {
@@ -293,21 +293,45 @@ test('RT-5 a submit that waits still says so after the page opened again', async
   await vi.waitFor(() => expect(session.submitted).toBe(true))
 })
 
+test('FM-4 I15 a date or an amount that nobody can read stops the request at its field', async () => {
+  const { session } = await made(() => 'sent')
+  const fields = [
+    { key: 'title', control: 'text' },
+    { key: 'day', control: 'date' },
+    { key: 'total', control: 'money' },
+    { key: 'items', control: 'repeating' },
+  ] as const
+  session.set('total', 40)
+  for (const key of ['day', 'total', 'items']) session.hold(key, 'unreadable')
+  expect(unfinishedProblems(session.snapshot().unfinished, fields)).toEqual({
+    day: 'This is not a date. Enter one such as 24 Dec 2026, or empty the field.',
+    total: 'This is not a number. Enter one such as 1250.50, or empty the field.',
+    items: 'A number in these rows cannot be read. Enter it again.',
+  })
+  // Somebody corrects it, or takes it away.
+  for (const key of ['day', 'total', 'items']) session.hold(key, undefined)
+  expect(unfinishedProblems(session.snapshot().unfinished, fields)).toEqual({})
+})
+
 test('FM-1 FM-4 a file that is on its way or did not arrive stands beside its field', async () => {
   const { session } = await made(() => 'sent')
-  session.upload('scan', 'sending')
-  expect(uploadProblems(session.snapshot().uploads, ['title', 'scan'])).toEqual({
+  const [title, scan] = [
+    { key: 'title', control: 'text' },
+    { key: 'scan', control: 'file' },
+  ] as const
+  session.hold('scan', 'sending')
+  expect(unfinishedProblems(session.snapshot().unfinished, [title, scan])).toEqual({
     scan: 'Wait until the file is uploaded.',
   })
-  session.upload('scan', 'failed')
-  session.markAll(uploadProblems(session.snapshot().uploads, ['scan']))
+  session.hold('scan', 'failed')
+  session.markAll(unfinishedProblems(session.snapshot().unfinished, [scan]))
   expect(session.snapshot().errors).toEqual({
     scan: 'This file was not uploaded. Try again or remove it.',
   })
   // A field that a rule took away holds nobody back.
-  expect(uploadProblems(session.snapshot().uploads, ['title'])).toEqual({})
-  session.upload('scan', undefined)
-  expect(session.snapshot()).toMatchObject({ uploads: {}, errors: {} })
+  expect(unfinishedProblems(session.snapshot().unfinished, [title])).toEqual({})
+  session.hold('scan', undefined)
+  expect(session.snapshot()).toMatchObject({ unfinished: {}, errors: {} })
 })
 
 test('A4 RT-5 a submit that waited and is refused says that the request did not go out', async () => {
