@@ -39,7 +39,7 @@ import {
   tabOfConflict,
   whereWords,
 } from '../state/places.js'
-import { problemsOf } from '../state/problems.js'
+import { problemsOf, tabOfProblem } from '../state/problems.js'
 import css from './frame.module.css'
 import { PublishDialog, TABS, TEST } from './tabs.js'
 
@@ -307,7 +307,7 @@ function Others(): ReactNode {
 
 /** What the form still needs, each with the way to its place. */
 export function Problems(): ReactNode {
-  const { model, select } = useBuilder()
+  const { model, select, slug } = useBuilder()
   const [open, setOpen] = useState(false)
   const found = useMemo(() => problemsOf(model), [model])
   const errors = found.filter((entry) => entry.level === 'error').length
@@ -333,6 +333,8 @@ export function Problems(): ReactNode {
                       const at = partsOf(entry.place)
                       if (at.step !== undefined)
                         select(at.step, at.field === undefined ? [] : [at.field])
+                      // The place shows on its own tab, whichever one is open.
+                      navigate(to.editForm(slug, tabOfProblem(entry)))
                       setOpen(false)
                     }}
                   >

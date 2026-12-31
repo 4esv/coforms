@@ -4,22 +4,47 @@
 // its refusal stands where the button was pressed.
 
 import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { Selector } from '@astryxdesign/core/Selector'
 import { type ReactNode, useMemo, useState } from 'react'
 import { listInstances, publishFlow, readFlow, readFlowDiff } from '../../../../client/client.js'
+import { to } from '../../../lib/addresses.js'
 import { Problem, problemOf } from '../../../lib/errors.js'
 import { changedRequest } from '../../../lib/intents.js'
 import { invalidate, useQuery } from '../../../lib/query.js'
+import { navigate } from '../../../lib/router.js'
 import { count } from '../../../lib/words.js'
 import { ActionDialog } from '../../../ui/dialogs.js'
 import { TextSkeleton } from '../../../ui/page.js'
 import { useBuilder } from '../state/builder.js'
+import { partsOf } from '../state/places.js'
+import { type FormProblem, tabOfProblem } from '../state/problems.js'
 import { missingWords, useWorkflowPeople } from '../workflow/people.js'
 import { allProblems } from '../workflow/problems.js'
 import { ChangeList } from './ChangeList.js'
 import { sentencesOf } from './changes.js'
 import css from './publish.module.css'
+
+/** What is wrong, and the way to it: a person who reads it here has to find it there. */
+function ProblemLine(props: {
+  readonly problem: FormProblem
+  readonly onOpen: () => void
+}): ReactNode {
+  return (
+    <li className={css.problem}>
+      <span>{props.problem.words}</span>
+      <Button
+        label="Show"
+        aria-label={`Show where: ${props.problem.words}`}
+        size="sm"
+        variant="ghost"
+        data-show-problem={props.problem.place}
+        onClick={props.onOpen}
+      />
+    </li>
+  )
+}
 
 export default function PublishDialog({ onClose }: { readonly onClose: () => void }): ReactNode {
   const builder = useBuilder()
@@ -78,6 +103,14 @@ export default function PublishDialog({ onClose }: { readonly onClose: () => voi
   const missing = people.missing
   const asksStarter = people.grants !== undefined && people.starterIds.length === 0
 
+  /** Leave the dialog for the place where the problem is. */
+  const goTo = (entry: FormProblem): void => {
+    const { step, field } = partsOf(entry.place)
+    if (step !== undefined) builder.select(step, field === undefined ? [] : [field])
+    navigate(to.editForm(slug, tabOfProblem(entry)))
+    onClose()
+  }
+
   const publish = async (): Promise<Problem | undefined> => {
     if (!(await builder.flush())) {
       return new Problem('refused', 'The last changes are not saved, so nothing was published.')
@@ -122,7 +155,11 @@ export default function PublishDialog({ onClose }: { readonly onClose: () => voi
           >
             <ul className={css.plain}>
               {errors.map((entry) => (
-                <li key={`${entry.place} ${entry.words}`}>{entry.words}</li>
+                <ProblemLine
+                  key={`${entry.place} ${entry.words}`}
+                  problem={entry}
+                  onOpen={() => goTo(entry)}
+                />
               ))}
             </ul>
           </Banner>
@@ -135,7 +172,11 @@ export default function PublishDialog({ onClose }: { readonly onClose: () => voi
           >
             <ul className={css.plain}>
               {warnings.map((entry) => (
-                <li key={`${entry.place} ${entry.words}`}>{entry.words}</li>
+                <ProblemLine
+                  key={`${entry.place} ${entry.words}`}
+                  problem={entry}
+                  onOpen={() => goTo(entry)}
+                />
               ))}
             </ul>
           </Banner>

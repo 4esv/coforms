@@ -52,6 +52,18 @@
   overflow-wrap: anywhere;
 }
 
+.problem {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  overflow-wrap: anywhere;
+}
+
+.problem button {
+  flex: none;
+}
+
 .follows {
   display: block;
   color: var(--color-text-secondary);
