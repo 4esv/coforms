@@ -34,6 +34,7 @@ import {
 } from '../engine/membership.js'
 import { type ActorId, createOperation, type Log, type OperationDeps } from '../engine/operation.js'
 import { standInGone } from '../engine/period.js'
+import { loadSandbox } from '../engine/sandbox.js'
 import { teamsOf } from '../engine/teams.js'
 import type { Config } from './config.js'
 import {
@@ -153,6 +154,10 @@ export async function decideDeprovision(
   now: number,
   by: DeprovisionActor | undefined
 ) {
+  // Who leaves can complete the step of a committee, and the skip conditions of
+  // the next ones run in the sandbox (#296, AS-7). The worker and `coforms admin`
+  // are processes of their own, which nothing else loads it in.
+  await loadSandbox()
   const log = await readLog(pool)
   const held: ProjectedInstance[] = []
   for (const instanceId of await instancesHeldBy(pool, principal)) {

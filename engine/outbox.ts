@@ -75,7 +75,7 @@ export function outboxOf(log: Log): readonly OutboxEntry[] {
 }
 
 /** Read the reserved outbox key. An absent key means the event caused no side effect. */
-function readOutbox(value: unknown): readonly OutboxEntry[] {
+export function readOutbox(value: unknown): readonly OutboxEntry[] {
   if (value === undefined) return []
   if (!Array.isArray(value)) {
     throw new Error(`outbox: the ${OUTBOX_KEY} key must be an array`)

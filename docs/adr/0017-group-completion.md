@@ -35,7 +35,7 @@ In the engine an outcome has one of two transitions. `send_back` moves the insta
 | A flow owner reassigns | The named person joins the set. With `from`, they replace a decider who has not decided. |
 | The escalation adds targets | They join the set. "All" then includes them; a count does not change. |
 
-**Undo.** A decider can undo their own decision while the round is open, also when others decided later, because each decision stands alone. The decision that closed the step is undone as any completion is, and the other decisions stay. The undo of a completion that the directory made leaves the step open with its policy met; it closes with the next decision.
+**Undo.** A decider can undo their own decision while the round is open, also when others decided later, because each decision stands alone. The decision that closed the step is undone as any completion is, and the other decisions stay. The undo of a completion that the directory made leaves the step open with its policy met; it closes with the next decision. When nobody is left to make one, the task is Unroutable, the owner gets the alert, and a reassign adds a person. An undo that opens the step again also takes out the deciders who left while it was closed or withdrawn, and its event names them (`left`).
 
 **Messages.** Each decider gets the assignment email. Reminders and the escalation go to the people who have not decided at that moment, one email each. The inbox shows the task under My tasks to those people only.
 

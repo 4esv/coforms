@@ -49,7 +49,7 @@ import {
 import type { Assignee } from '../engine/instance.js'
 import { contentHash, mergeAssignees } from '../engine/instance.js'
 import { instanceOf, type ProjectedInstance } from '../engine/instances.js'
-import { USER_DEPROVISIONED, USER_PROVISIONED } from '../engine/membership.js'
+import { deprovisionedOf, USER_DEPROVISIONED, USER_PROVISIONED } from '../engine/membership.js'
 import { type Event, eventsOfInstance, type Log, type Operation } from '../engine/operation.js'
 import { type OutboxEntry, outboxOfEvent } from '../engine/outbox.js'
 import { type OpenRequest, periodEnded, periodStarted } from '../engine/period.js'
@@ -774,7 +774,8 @@ async function assigneesAtFiring(
   const membership = (principal: string): readonly string[] =>
     groupMembers?.get(principal) ?? teams(principal)
   const part = typeof payload.part === 'string' ? payload.part : undefined
-  return assigneesAddedBy(step, labels, membership, part)
+  const accounts = await readEventsOfTypes(client, [USER_DEPROVISIONED, USER_PROVISIONED])
+  return assigneesAddedBy(step, labels, membership, part, deprovisionedOf(accounts))
 }
 
 /** The events that say who is away and who stands in (AS-8, ID-5). */

@@ -364,7 +364,7 @@ export function instanceOf(log: Log, instanceId: string): ProjectedInstance | un
   for (const event of own) {
     if (event === start) continue
     if (event.type === EVENT_UNDONE || undone.has(event.seq)) {
-      instance = advanced(instance)
+      instance = advanced(event.type === EVENT_UNDONE ? settled(instance, event) : instance)
       continue
     }
     instance = fold(instance, event, definition, log)
@@ -1177,8 +1177,30 @@ function reopened(instance: ProjectedInstance, event: Event): ProjectedInstance 
     closedBy: undefined,
     closeReason: undefined,
   }
-  // Who can act on it did not change with the undo (I10, AS-5).
-  return { ...open, queue: queueOf(open) }
+  // The queue follows from the people who are still there (I10, AS-5).
+  return settled({ ...open, queue: queueOf(open) }, event)
+}
+
+/**
+ * Fold what an undo found at the step that it opened (reopen.ts, ID-5, I10): the
+ * people who left are no deciders and hold nothing, and a step that nobody can
+ * complete is Unroutable. An older event says neither and changes nothing.
+ */
+function settled(instance: ProjectedInstance, event: Event): ProjectedInstance {
+  const { left: gone } = event.payload
+  const left: readonly unknown[] = Array.isArray(gone) ? gone : []
+  const step = instance.currentStep
+  const round = currentRound(instance)
+  const queue = optionalString(event.payload.queue) ?? instance.queue
+  if (step === undefined) return instance
+  if (round === undefined) {
+    const kept = left.includes(instance.holder) ? undefined : instance.holder
+    return { ...instance, queue, holder: kept }
+  }
+  const people = round.deciders
+    .filter((person) => left.includes(person))
+    .reduce((held, remove) => withDeciders(held, { remove }), round)
+  return withRound({ ...instance, queue }, step, people)
 }
 
 /**

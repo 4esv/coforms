@@ -162,3 +162,10 @@ test('#248 I2 I3 the timer.fired@1 schema matches the worker payload', () => {
   }
   expect(validate({ ...payload, outbox: [{}] }), 'a message names its effect').toBe(false)
 })
+
+test('SE-4 ID-5 I10 an escalation adds nobody who left the organization', () => {
+  const teams = (team: string) => (team === 'leads' ? ['priya', 'lee'] : [])
+  const labels = ['user:kim', 'team:leads', 'user:lee']
+  const added = assigneesAddedBy('committee', labels, teams, undefined, new Set(['lee']))
+  expect(added.map(({ members }) => members)).toEqual([['kim'], ['priya'], []])
+})

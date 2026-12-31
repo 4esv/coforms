@@ -259,19 +259,21 @@ export function escalationAddsOfEvent(event: Event): readonly string[] {
  * holds at the firing (AS-4); a dynamic label needs the instance context that
  * the firing does not carry. The function is pure and deterministic (I6): the
  * membership is the caller's snapshot of the directory. The timer of a part
- * adds them to that part (WF-6).
+ * adds them to that part (WF-6). A person in `gone` left the organization, so no
+ * step waits for them (ID-5, I10).
  */
 export function assigneesAddedBy(
   step: string,
   labels: readonly string[],
   membership: Membership,
-  part?: string
+  part?: string,
+  gone: ReadonlySet<string> = new Set()
 ): readonly Assignee[] {
   const added: Assignee[] = []
   for (const label of labels) {
     const target = targetOfLabel(label)
     if (target === undefined) continue
-    const members = membersOfTarget(target, membership)
+    const members = membersOfTarget(target, membership).filter((person) => !gone.has(person))
     added.push({ step, ...(part === undefined ? {} : { part }), target, members })
   }
   return added

@@ -5,6 +5,7 @@ import type { Grant } from '../engine/authorize.js'
 import { type FlowDefinition, parse } from '../engine/definition.js'
 import { createFlow, publish, push } from '../engine/flow.js'
 import { type InstanceView, instanceOf, readInstance } from '../engine/instances.js'
+import { deprovision } from '../engine/membership.js'
 import type { ActorId, Event } from '../engine/operation.js'
 import { readableEvents } from '../engine/readable.js'
 import { withStanding } from '../engine/standing.js'
@@ -119,6 +120,18 @@ export function world(
     decide: (actor: ActorId, part: string | undefined, more: object = {}): IntentResult =>
       held.act(actor, 'step.decided@1', { outcome: 'approve', part, ...more }),
     last: (): Event => state.log.at(-1) as Event,
+    /** The directory lost a person (ID-5), as the synchronization of the server records it. */
+    gone(person: ActorId): void {
+      const instance = instanceOf(state.log, ID)
+      if (instance === undefined) throw new Error('no instance')
+      const resolve = resolverFor(SAM, {}, new Map(), new Map())
+      const contextOf = () => ({ flow: SLUG, definition, resolve, owner: DANA })
+      const sources = { clock: () => held.now, ids: id }
+      const result = deprovision(person, () => [], [instance], sources, { contextOf })
+      const { releases, removals = [], operation } = result
+      if (operation === undefined) throw new Error(result.reason)
+      for (const one of [...releases, ...removals, operation]) state = apply(one, state)
+    },
     rights: () =>
       standInRights(awayAt(state.log, held.now), (person) =>
         grantsFor(state.log, { id: person, groups: [] })

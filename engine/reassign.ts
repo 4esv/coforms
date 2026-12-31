@@ -23,6 +23,7 @@ import {
   partsWaitingFor,
   roundOfPart,
   stoodInRound,
+  waitingParts,
   withDeciders,
   withRound,
 } from './group.js'
@@ -40,6 +41,8 @@ export { TASK_REASSIGNED, TASK_RELEASED }
 export type ReassignContext = {
   readonly flow: string
   readonly grants: readonly Grant[]
+  /** Who left the organization (ID-5): nobody gives them a task. Absent knows of nobody. */
+  readonly gone?: ReadonlySet<ActorId>
 }
 
 /**
@@ -141,6 +144,13 @@ export function reassign(
       reason: `step ${step}: ${actor} lacks task.reassign on flow:${context.flow}`,
     }
   }
+  if (context.gone?.has(to)) {
+    return {
+      accepted: false,
+      instance,
+      reason: `step ${step}: ${to} left the organization, so the task cannot go to them (ID-5)`,
+    }
+  }
   if (round === undefined && from !== undefined) {
     return {
       accepted: false,
@@ -198,11 +208,18 @@ function seatFor(
     const why = part === undefined ? deciderRefusal(round, to, from) : unknownPart(round, part)
     return why === undefined ? {} : { refusal: why }
   }
-  const approved = approvedParts(round)
+  // When every part has approved and the step is still open, because the person
+  // it waited for left, one more can join a part that asks everyone (I10).
+  const stuck = waitingParts(round).length === 0
+  const approved = approvedParts(round).filter(
+    (key) => !stuck || roundOfPart(round, key).completion !== 'all'
+  )
   const open = round.parts.flatMap(({ key, condition }) =>
     condition === undefined && !approved.includes(key) ? [key] : []
   )
-  const meant = from === undefined ? open : partsWaitingFor(round, from)
+  // Nobody waits in a stuck step, so no part needs its name: the first one is as good.
+  const joins = stuck ? open.slice(0, 1) : open
+  const meant = from === undefined ? joins : partsWaitingFor(round, from)
   if (part === undefined && meant.length !== 1) {
     if (meant.length > 1) return { refusal: `name the part: ${meant.join(', ')}` }
     return { refusal: `${from ?? to} has no open part to be replaced in` }

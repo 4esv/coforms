@@ -23,6 +23,39 @@
     "holder": {
       "description": "The holder that the undo restores (AS-2); absent when the closed task had nobody.",
       "type": "string"
+    },
+    "left": {
+      "description": "The people who left the organization while the step was closed (ID-5): the step that the undo opens no longer waits for them. Absent when there is nobody.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "queue": {
+      "description": "The Unroutable queue, when nobody can complete the step that the undo opens (I10); the outbox then holds the alert to the owner.",
+      "type": "string",
+      "const": "queue:unroutable"
+    },
+    "outbox": {
+      "description": "The alert to the owner when nobody can complete the step (I10, SE-2), committed with the undo (I2).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operation", "target", "payload"],
+        "properties": {
+          "operation": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "payload": {
+            "type": "object"
+          }
+        }
+      }
     }
   }
 }
